@@ -463,6 +463,33 @@
   .link-pill:hover { background: #D7EAEF; }
 
   /* Todo View */
+  .longterm-card {
+    background: linear-gradient(180deg, #FBFDFD 0%, #F4F8F9 100%);
+    border: 1px solid #C8DCE1;
+    border-radius: var(--radius-md);
+    margin-bottom: 16px;
+    overflow: hidden;
+    box-shadow: var(--shadow-sm);
+  }
+  .longterm-header {
+    padding: 12px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    border-bottom: 1px solid #DCEAED;
+    background: rgba(235, 244, 246, 0.55);
+  }
+  .longterm-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .longterm-sub { font-size: 12px; color: var(--text-muted); font-weight: 400; }
+  .todo-item.pinned { background: #FFFBF8; border-left: 3.5px solid #DC2626; }
   .todo-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); overflow: hidden; }
   .todo-add-bar { padding: 16px 20px; background: #FAF9F6; border-bottom: 1px solid var(--border); display: none; flex-direction: column; gap: 10px; }
   .todo-add-bar.open { display: flex; }
@@ -729,7 +756,8 @@
       <select id="importCategory" class="select-clean">
         <option value="我方待推进">归类：我方待推进</option>
         <option value="等对方或数据">归类：等对方或数据</option>
-        <option value="其他与手工">归类：其他与手工</option>
+        <option value="日常杂事">归类：日常杂事</option>
+        <option value="长期积累">归类：长期积累</option>
       </select>
       <select id="importSource" class="select-clean">
         <option value="旧工作清单">来源：旧工作清单</option>
@@ -1363,7 +1391,7 @@
       const tbl = parseMdTable(block);
       return tbl.rows.map(cols => ({
         done: isDone || (cols[0] || '').includes('x') || (cols[0] || '').includes('X'),
-        category: (cols[1] === '等对方或数据' ? '等对方或数据' : (cols[1] === '其他与手工' || cols[1] === '手工与旧清单' ? '其他与手工' : '我方待推进')),
+        category: (cols[1] === '等对方或数据' ? '等对方或数据' : (cols[1] === '长期积累' ? '长期积累' : (cols[1] === '日常杂事' || cols[1] === '其他与手工' || cols[1] === '手工与旧清单' ? '日常杂事' : '我方待推进'))),
         dueDate: cols[2] || '',
         owner: cols[3] || '全局',
         source: cols[4] || '客户卡',
@@ -1923,6 +1951,101 @@
     }).join('')}</div>`;
   }
 
+  function isPinnedTodo(item) {
+    return /^★\s*/.test(item.text || '');
+  }
+  function stripPinPrefix(text) {
+    return String(text || '').replace(/^★\s*/, '');
+  }
+
+  function renderSingleTodoRow(item, origIdx, isDoneView, clientSelectOpts, catSelectOpts) {
+    const listKey = isDoneView ? 'done' : 'open';
+    const isEditing = state.editingTodo && state.editingTodo.listKey === listKey && state.editingTodo.idx === origIdx;
+    const editMode = isEditing ? state.editingTodo.mode : null;
+    const clientCardKey = `客户-${item.owner}`;
+    const hasClientCard = !!state.parsed.cardMap[clientCardKey];
+    const pinned = !isDoneView && isPinnedTodo(item);
+    const displayText = stripPinPrefix(item.text);
+
+    let dueBadge = '';
+    if (item.dueDate) {
+      const cls = !isDoneView && item.dueDate <= TODAY_STR ? 'badge-red' : 'badge-amber';
+      const prefix = !isDoneView && item.dueDate < TODAY_STR ? '已逾期 ' : (!isDoneView && item.dueDate === TODAY_STR ? '今日 ' : '节点 ');
+      dueBadge = `<span class="badge ${cls} badge-clickable" title="点击顺延或修改日期" data-todo-edit="${listKey}:${origIdx}:full">${prefix}${esc(item.dueDate)}</span>`;
+    }
+
+    const pinBadge = pinned ? `<span class="badge badge-red">紧急置顶</span>` : '';
+    const srcBadge = `<span class="badge badge-gray">${esc(item.source)}</span>`;
+    const ownerBadge = hasClientCard
+      ? `<button class="link-pill" data-open-card="${esc(clientCardKey)}">${esc(item.owner)}</button>`
+      : `<span class="badge badge-accent">${esc(item.owner)}</span>`;
+
+    return `
+      <div class="todo-item ${isDoneView ? 'done' : ''} ${pinned ? 'pinned' : ''}">
+        <input type="checkbox" class="todo-check" data-todo-toggle="${listKey}:${origIdx}" ${isDoneView ? 'checked' : ''}>
+        <div class="todo-body">
+          <div class="todo-top">
+            ${pinBadge}
+            ${ownerBadge}
+            ${dueBadge}
+            ${srcBadge}
+            <span style="font-size:11.5px;color:var(--text-muted);">${isDoneView ? `完成于 ${esc(item.updated)}` : ''}</span>
+          </div>
+          <div class="todo-text">${esc(displayText)}</div>
+          ${item.feedback ? `<div class="todo-feedback-box"><strong>进展反馈：</strong>${esc(item.feedback)}</div>` : ''}
+
+          ${editMode === 'feedback' ? `
+            <div class="inline-editor">
+              <div class="todo-form-row">
+                <input type="text" class="input-clean" style="flex:1;min-width:240px;" id="fbInput_${listKey}_${origIdx}" value="${esc(item.feedback)}" placeholder="写一条最新进展或备注（自动记下日期并同步）...">
+              </div>
+              <div class="todo-form-row" style="justify-content:space-between;">
+                ${hasClientCard ? `<label class="inline-sync-check"><input type="checkbox" id="fbSyncCard_${listKey}_${origIdx}" checked><span>同步记入 ${esc(item.owner)} 客户卡</span></label>` : '<span></span>'}
+                <div class="pill-group">
+                  <button class="btn-ghost" style="padding:5px 11px;font-size:12.5px;" data-edit-cancel="1">取消</button>
+                  <button class="btn-primary" style="padding:5px 13px;font-size:12.5px;" data-fb-save="${listKey}:${origIdx}">保存并同步</button>
+                </div>
+              </div>
+            </div>
+          ` : editMode === 'full' ? `
+            <div class="inline-editor">
+              <div class="inline-editor-label">修改事项、分类或顺延节点</div>
+              <div class="todo-form-row">
+                <input type="text" class="input-clean" style="flex:1;min-width:260px;" id="edText_${listKey}_${origIdx}" value="${esc(displayText)}" placeholder="待办事项内容">
+              </div>
+              <div class="todo-form-row">
+                <select class="select-clean" id="edOwner_${listKey}_${origIdx}">${clientSelectOpts(item.owner)}</select>
+                <select class="select-clean" id="edCat_${listKey}_${origIdx}">${catSelectOpts(item.category)}</select>
+                <input type="date" class="input-clean" id="edDate_${listKey}_${origIdx}" value="${esc(item.dueDate)}">
+                <button type="button" class="chip-btn" data-shift-date="7" data-shift-target="${listKey}:${origIdx}">顺延 1 周</button>
+                <button type="button" class="chip-btn" data-shift-date="14" data-shift-target="${listKey}:${origIdx}">顺延 2 周</button>
+                <button type="button" class="chip-btn" data-shift-date="30" data-shift-target="${listKey}:${origIdx}">顺延 1 月</button>
+                <button type="button" class="chip-btn" data-shift-clear="1" data-shift-target="${listKey}:${origIdx}">改为待定（等通知）</button>
+              </div>
+              <div class="todo-form-row">
+                <input type="text" class="input-clean" style="flex:1;min-width:240px;" id="edFb_${listKey}_${origIdx}" value="${esc(item.feedback)}" placeholder="进展备注（可选）">
+              </div>
+              <div class="todo-form-row" style="justify-content:space-between;">
+                ${hasClientCard ? `<label class="inline-sync-check"><input type="checkbox" id="edSyncCard_${listKey}_${origIdx}" checked><span>同步更新 ${esc(item.owner)} 客户卡的提醒日期与进展</span></label>` : '<span></span>'}
+                <div class="pill-group">
+                  <button class="btn-ghost" style="padding:5px 11px;font-size:12.5px;" data-edit-cancel="1">取消</button>
+                  <button class="btn-primary" style="padding:5px 13px;font-size:12.5px;" data-full-save="${listKey}:${origIdx}">保存并同步</button>
+                </div>
+              </div>
+            </div>
+          ` : `
+            <div class="todo-actions">
+              ${!isDoneView ? `<button class="text-action" data-todo-pin="${origIdx}">${pinned ? '取消置顶' : '置顶'}</button>` : ''}
+              <button class="text-action" data-todo-edit="${listKey}:${origIdx}:feedback">${item.feedback ? '更新反馈备注' : '+ 写反馈 / 进展'}</button>
+              <button class="text-action" data-todo-edit="${listKey}:${origIdx}:full">编辑 / 顺延节点</button>
+              <button class="text-action danger" data-todo-del="${listKey}:${origIdx}">删除</button>
+            </div>
+          `}
+        </div>
+      </div>
+    `;
+  }
+
   function renderTodos() {
     const openList = state.parsed.todosOpen;
     const doneList = state.parsed.todosDone;
@@ -1931,49 +2054,67 @@
     const weekCount = openList.filter(t => t.dueDate && t.dueDate <= weekLimit).length;
     const usCount = openList.filter(t => t.category === '我方待推进').length;
     const waitCount = openList.filter(t => t.category === '等对方或数据').length;
-    const manualCount = openList.filter(t => t.category === '其他与手工').length;
+    const miscCount = openList.filter(t => t.category === '日常杂事').length;
+    const longCount = openList.filter(t => t.category === '长期积累').length;
 
     const ownerOptions = ['all', '全局', ...state.parsed.clients.map(c => c.displayName)];
     const isDoneView = state.todoFilter === 'done';
     const baseList = isDoneView ? doneList : openList;
 
+    const matchCommon = (item) => {
+      if (state.todoOwner !== 'all' && item.owner !== state.todoOwner) return false;
+      if (state.search) {
+        const hay = [item.owner, item.text, item.feedback, item.source, item.dueDate].join(' ');
+        if (!matchesSearch(hay)) return false;
+      }
+      return true;
+    };
+
+    const sortOpen = (arr) => arr.sort((a, b) => {
+      const pa = isPinnedTodo(a.item) ? 0 : 1;
+      const pb = isPinnedTodo(b.item) ? 0 : 1;
+      if (pa !== pb) return pa - pb;
+      const da = a.item.dueDate || '9999-99-99';
+      const db = b.item.dueDate || '9999-99-99';
+      if (da !== db) return da.localeCompare(db);
+      return a.origIdx - b.origIdx;
+    });
+
+    // Separate long-term block when viewing all_open
+    const longTermItems = openList
+      .map((item, origIdx) => ({ item, origIdx }))
+      .filter(({ item }) => item.category === '长期积累' && matchCommon(item));
+
     const filtered = baseList
       .map((item, origIdx) => ({ item, origIdx }))
       .filter(({ item }) => {
+        if (!matchCommon(item)) return false;
         if (!isDoneView) {
+          if (state.todoFilter === 'all_open' && item.category === '长期积累') return false;
           if (state.todoFilter === 'week' && !(item.dueDate && item.dueDate <= weekLimit)) return false;
           if (state.todoFilter === 'us' && item.category !== '我方待推进') return false;
           if (state.todoFilter === 'wait' && item.category !== '等对方或数据') return false;
-          if (state.todoFilter === 'manual' && item.category !== '其他与手工') return false;
-        }
-        if (state.todoOwner !== 'all' && item.owner !== state.todoOwner) return false;
-        if (state.search) {
-          const hay = [item.owner, item.text, item.feedback, item.source, item.dueDate].join(' ');
-          if (!matchesSearch(hay)) return false;
+          if (state.todoFilter === 'misc' && item.category !== '日常杂事') return false;
+          if (state.todoFilter === 'long' && item.category !== '长期积累') return false;
         }
         return true;
       });
 
-    if (!isDoneView) {
-      filtered.sort((a, b) => {
-        const da = a.item.dueDate || '9999-99-99';
-        const db = b.item.dueDate || '9999-99-99';
-        if (da !== db) return da.localeCompare(db);
-        return a.origIdx - b.origIdx;
-      });
-    }
+    if (!isDoneView) sortOpen(filtered);
 
     const clientSelectOpts = (selected) => ['全局', ...state.parsed.clients.map(c => c.displayName)]
       .map(o => `<option value="${esc(o)}" ${o === selected ? 'selected' : ''}>${esc(o)}</option>`).join('');
-    const catSelectOpts = (selected) => ['我方待推进', '等对方或数据', '其他与手工']
+    const catSelectOpts = (selected) => ['我方待推进', '等对方或数据', '日常杂事', '长期积累']
       .map(c => `<option value="${esc(c)}" ${c === selected ? 'selected' : ''}>${esc(c)}</option>`).join('');
+
+    const showDedicatedLongBlock = state.todoFilter === 'all_open' && longTermItems.length > 0;
 
     return `
       <div class="kpi-grid" style="grid-template-columns: repeat(4, minmax(0, 1fr));">
         <div class="kpi-card" data-todo-jump="all_open">
           <div class="kpi-label">待办总数</div>
           <div class="kpi-value accent">${openList.length}</div>
-          <div class="kpi-sub">覆盖全部客户与全局事项</div>
+          <div class="kpi-sub">含日常杂事 ${miscCount} 条与长期积累 ${longCount} 条</div>
         </div>
         <div class="kpi-card" data-todo-jump="week">
           <div class="kpi-label">7 天内到期</div>
@@ -1985,10 +2126,10 @@
           <div class="kpi-value blue">${usCount}</div>
           <div class="kpi-sub">等对方或数据 ${waitCount} 条</div>
         </div>
-        <div class="kpi-card" data-todo-jump="done">
-          <div class="kpi-label">已完成留档</div>
-          <div class="kpi-value" style="color:var(--green-text);">${doneList.length}</div>
-          <div class="kpi-sub">写过反馈可随时让我归位</div>
+        <div class="kpi-card" data-todo-jump="long">
+          <div class="kpi-label">长期知识积累</div>
+          <div class="kpi-value accent">${longCount}</div>
+          <div class="kpi-sub">独立常驻区，随时翻看不遗漏</div>
         </div>
       </div>
 
@@ -1997,7 +2138,8 @@
           <button class="pill ${state.todoFilter === 'all_open' ? 'active' : ''}" data-todo-filter="all_open">全部待办 <span class="cnt">${openList.length}</span></button>
           <button class="pill ${state.todoFilter === 'us' ? 'active' : ''}" data-todo-filter="us">我方待推进 <span class="cnt">${usCount}</span></button>
           <button class="pill ${state.todoFilter === 'wait' ? 'active' : ''}" data-todo-filter="wait">等对方或数据 <span class="cnt">${waitCount}</span></button>
-          ${manualCount > 0 ? `<button class="pill ${state.todoFilter === 'manual' ? 'active' : ''}" data-todo-filter="manual">其他与手工 <span class="cnt">${manualCount}</span></button>` : ''}
+          <button class="pill ${state.todoFilter === 'misc' ? 'active' : ''}" data-todo-filter="misc">日常杂事 <span class="cnt">${miscCount}</span></button>
+          <button class="pill ${state.todoFilter === 'long' ? 'active' : ''}" data-todo-filter="long">长期积累 <span class="cnt">${longCount}</span></button>
           <button class="pill ${state.todoFilter === 'week' ? 'active' : ''}" data-todo-filter="week">7 天内到期 <span class="cnt">${weekCount}</span></button>
           <button class="pill ${state.todoFilter === 'done' ? 'active' : ''}" data-todo-filter="done">已完成 <span class="cnt">${doneList.length}</span></button>
         </div>
@@ -2012,11 +2154,27 @@
         </div>
       </div>
 
+      ${showDedicatedLongBlock ? `
+        <section class="longterm-card">
+          <div class="longterm-header">
+            <div class="longterm-title">
+              <span>长期知识积累</span>
+              <span class="badge badge-accent">${longTermItems.length} 项</span>
+              <span class="longterm-sub">常驻置顶区，不设死日期，随时记录研究与格局沉淀</span>
+            </div>
+            <button class="btn-ghost" style="padding:4px 10px;font-size:12px;" id="quickAddLongBtn">+ 记一条长期积累</button>
+          </div>
+          <div>
+            ${longTermItems.map(({ item, origIdx }) => renderSingleTodoRow(item, origIdx, false, clientSelectOpts, catSelectOpts)).join('')}
+          </div>
+        </section>
+      ` : ''}
+
       <div class="todo-panel">
         <div class="todo-add-bar ${state.showAddTodo ? 'open' : ''}" id="todoAddBar">
           <div class="todo-form-row">
             <select id="newTodoOwner" class="select-clean">${clientSelectOpts('全局')}</select>
-            <select id="newTodoCat" class="select-clean">${catSelectOpts('我方待推进')}</select>
+            <select id="newTodoCat" class="select-clean">${catSelectOpts(state.newTodoDefaultCat || '我方待推进')}</select>
             <input id="newTodoDate" type="date" class="input-clean" title="可选日期节点">
             <input id="newTodoText" type="text" class="input-clean" style="flex:1;min-width:260px;" placeholder="输入待办事项内容，按回车保存...">
           </div>
@@ -2027,88 +2185,7 @@
           </div>
         </div>
 
-        ${filtered.length === 0 ? `<div class="empty-state">${isDoneView ? '还没有已完成的待办记录' : '当前筛选下没有待办事项'}</div>` : filtered.map(({ item, origIdx }) => {
-          const listKey = isDoneView ? 'done' : 'open';
-          const isEditing = state.editingTodo && state.editingTodo.listKey === listKey && state.editingTodo.idx === origIdx;
-          const editMode = isEditing ? state.editingTodo.mode : null;
-          const clientCardKey = `客户-${item.owner}`;
-          const hasClientCard = !!state.parsed.cardMap[clientCardKey];
-
-          let dueBadge = '';
-          if (item.dueDate) {
-            const cls = !isDoneView && item.dueDate <= TODAY_STR ? 'badge-red' : 'badge-amber';
-            const prefix = !isDoneView && item.dueDate < TODAY_STR ? '已逾期 ' : (!isDoneView && item.dueDate === TODAY_STR ? '今日 ' : '节点 ');
-            dueBadge = `<span class="badge ${cls} badge-clickable" title="点击顺延或修改日期" data-todo-edit="${listKey}:${origIdx}:full">${prefix}${esc(item.dueDate)}</span>`;
-          }
-
-          const srcBadge = `<span class="badge badge-gray">${esc(item.source)}</span>`;
-          const ownerBadge = hasClientCard
-            ? `<button class="link-pill" data-open-card="${esc(clientCardKey)}">${esc(item.owner)}</button>`
-            : `<span class="badge badge-accent">${esc(item.owner)}</span>`;
-
-          return `
-            <div class="todo-item ${isDoneView ? 'done' : ''}">
-              <input type="checkbox" class="todo-check" data-todo-toggle="${listKey}:${origIdx}" ${isDoneView ? 'checked' : ''}>
-              <div class="todo-body">
-                <div class="todo-top">
-                  ${ownerBadge}
-                  ${dueBadge}
-                  ${srcBadge}
-                  <span style="font-size:11.5px;color:var(--text-muted);">${isDoneView ? `完成于 ${esc(item.updated)}` : ''}</span>
-                </div>
-                <div class="todo-text">${esc(item.text)}</div>
-                ${item.feedback ? `<div class="todo-feedback-box"><strong>进展反馈：</strong>${esc(item.feedback)}</div>` : ''}
-
-                ${editMode === 'feedback' ? `
-                  <div class="inline-editor">
-                    <div class="todo-form-row">
-                      <input type="text" class="input-clean" style="flex:1;min-width:240px;" id="fbInput_${listKey}_${origIdx}" value="${esc(item.feedback)}" placeholder="写一条最新进展或备注（自动记下日期并同步）...">
-                    </div>
-                    <div class="todo-form-row" style="justify-content:space-between;">
-                      ${hasClientCard ? `<label class="inline-sync-check"><input type="checkbox" id="fbSyncCard_${listKey}_${origIdx}" checked><span>同步记入 ${esc(item.owner)} 客户卡</span></label>` : '<span></span>'}
-                      <div class="pill-group">
-                        <button class="btn-ghost" style="padding:5px 11px;font-size:12.5px;" data-edit-cancel="1">取消</button>
-                        <button class="btn-primary" style="padding:5px 13px;font-size:12.5px;" data-fb-save="${listKey}:${origIdx}">保存并同步</button>
-                      </div>
-                    </div>
-                  </div>
-                ` : editMode === 'full' ? `
-                  <div class="inline-editor">
-                    <div class="inline-editor-label">修改事项、分类或顺延节点</div>
-                    <div class="todo-form-row">
-                      <input type="text" class="input-clean" style="flex:1;min-width:260px;" id="edText_${listKey}_${origIdx}" value="${esc(item.text)}" placeholder="待办事项内容">
-                    </div>
-                    <div class="todo-form-row">
-                      <select class="select-clean" id="edOwner_${listKey}_${origIdx}">${clientSelectOpts(item.owner)}</select>
-                      <select class="select-clean" id="edCat_${listKey}_${origIdx}">${catSelectOpts(item.category)}</select>
-                      <input type="date" class="input-clean" id="edDate_${listKey}_${origIdx}" value="${esc(item.dueDate)}">
-                      <button type="button" class="chip-btn" data-shift-date="7" data-shift-target="${listKey}:${origIdx}">顺延 1 周</button>
-                      <button type="button" class="chip-btn" data-shift-date="14" data-shift-target="${listKey}:${origIdx}">顺延 2 周</button>
-                      <button type="button" class="chip-btn" data-shift-date="30" data-shift-target="${listKey}:${origIdx}">顺延 1 月</button>
-                      <button type="button" class="chip-btn" data-shift-clear="1" data-shift-target="${listKey}:${origIdx}">改为待定（等通知）</button>
-                    </div>
-                    <div class="todo-form-row">
-                      <input type="text" class="input-clean" style="flex:1;min-width:240px;" id="edFb_${listKey}_${origIdx}" value="${esc(item.feedback)}" placeholder="进展备注（可选）">
-                    </div>
-                    <div class="todo-form-row" style="justify-content:space-between;">
-                      ${hasClientCard ? `<label class="inline-sync-check"><input type="checkbox" id="edSyncCard_${listKey}_${origIdx}" checked><span>同步更新 ${esc(item.owner)} 客户卡的提醒日期与进展</span></label>` : '<span></span>'}
-                      <div class="pill-group">
-                        <button class="btn-ghost" style="padding:5px 11px;font-size:12.5px;" data-edit-cancel="1">取消</button>
-                        <button class="btn-primary" style="padding:5px 13px;font-size:12.5px;" data-full-save="${listKey}:${origIdx}">保存并同步</button>
-                      </div>
-                    </div>
-                  </div>
-                ` : `
-                  <div class="todo-actions">
-                    <button class="text-action" data-todo-edit="${listKey}:${origIdx}:feedback">${item.feedback ? '更新反馈备注' : '+ 写反馈 / 进展'}</button>
-                    <button class="text-action" data-todo-edit="${listKey}:${origIdx}:full">编辑 / 顺延节点</button>
-                    <button class="text-action danger" data-todo-del="${listKey}:${origIdx}">删除</button>
-                  </div>
-                `}
-              </div>
-            </div>
-          `;
-        }).join('')}
+        ${filtered.length === 0 ? `<div class="empty-state">${isDoneView ? '还没有已完成的待办记录' : '当前筛选下没有待办事项'}</div>` : filtered.map(({ item, origIdx }) => renderSingleTodoRow(item, origIdx, isDoneView, clientSelectOpts, catSelectOpts)).join('')}
       </div>
     `;
   }
@@ -2512,7 +2589,28 @@
     const tf = e.target.closest('[data-todo-filter]');
     if (tf) { state.todoFilter = tf.dataset.todoFilter; render(); return; }
 
+    if (e.target.closest('#quickAddLongBtn')) {
+      state.newTodoDefaultCat = '长期积累';
+      state.showAddTodo = true;
+      render();
+      setTimeout(() => document.getElementById('newTodoText')?.focus(), 40);
+      return;
+    }
+    const pinBtn = e.target.closest('[data-todo-pin]');
+    if (pinBtn) {
+      const idx = Number(pinBtn.dataset.todoPin);
+      const item = state.parsed.todosOpen[idx];
+      if (item) {
+        if (isPinnedTodo(item)) item.text = stripPinPrefix(item.text);
+        else item.text = `★ ${stripPinPrefix(item.text)}`;
+        item.updated = TODAY_STR;
+        render();
+        await saveTodosToCloud(isPinnedTodo(item) ? '已置顶到最前面并同步' : '已取消置顶并同步');
+      }
+      return;
+    }
     if (e.target.closest('#toggleAddTodoBtn')) {
+      state.newTodoDefaultCat = '我方待推进';
       state.showAddTodo = !state.showAddTodo;
       render();
       if (state.showAddTodo) setTimeout(() => document.getElementById('newTodoText')?.focus(), 40);
@@ -2702,7 +2800,7 @@
     const textChanged = newText !== oldItem.text;
     const fbChanged = newFb !== oldItem.feedback;
 
-    item.text = newText;
+    item.text = (isPinnedTodo(oldItem) && !/^★\s*/.test(newText)) ? `★ ${newText}` : newText;
     item.owner = ownerEl?.value || item.owner;
     item.category = catEl?.value || item.category;
     item.dueDate = newDate;
