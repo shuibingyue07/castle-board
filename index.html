@@ -489,6 +489,63 @@
     gap: 8px;
   }
   .longterm-sub { font-size: 12px; color: var(--text-muted); font-weight: 400; }
+  .pending-card {
+    background: linear-gradient(180deg, #FFFDF7 0%, #FEF9EC 100%);
+    border: 1px solid #E9D4A2;
+    border-radius: var(--radius-md);
+    margin-bottom: 16px;
+    overflow: hidden;
+    box-shadow: var(--shadow-sm);
+  }
+  .pending-header {
+    padding: 12px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid #F0DFB6;
+    background: rgba(254, 243, 199, 0.55);
+  }
+  .pending-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #92400E;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .pending-sub { font-size: 12px; color: #9A6B2F; font-weight: 400; }
+  .pending-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #D97706;
+    margin-top: 7px;
+    margin-left: 5px;
+    margin-right: 5px;
+    flex-shrink: 0;
+  }
+  .btn-merge {
+    border: none;
+    background: var(--accent);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 11px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.12s;
+  }
+  .btn-merge:hover { background: #143B45; }
+  .pill.pill-amber {
+    background: #FEF3C7;
+    border-color: #E9D4A2;
+    color: #92400E;
+  }
+  .pill.pill-amber:hover { background: #FDE68A; }
   .todo-item.pinned { background: #FFFBF8; border-left: 3.5px solid #DC2626; }
   .todo-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); overflow: hidden; }
   .todo-add-bar { padding: 16px 20px; background: #FAF9F6; border-bottom: 1px solid var(--border); display: none; flex-direction: column; gap: 10px; }
@@ -852,6 +909,7 @@
       indications: [],
       cardMap: {},
       masterRows: [],
+      todosPending: [],
       todosOpen: [],
       todosDone: [],
       overview: null
@@ -1383,6 +1441,7 @@
 
   function parseTodosMd(rawText) {
     const t = normalizeNL(rawText);
+    const pendingMatch = t.match(/##\s*待确认[^\n]*([\s\S]*?)(?=\n##\s*未完成待办|\n##\s*已完成记录|$)/);
     const openMatch = t.match(/##\s*未完成待办([\s\S]*?)(?=\n##\s*已完成记录|$)/);
     const doneMatch = t.match(/##\s*已完成记录([\s\S]*)$/);
 
@@ -1402,6 +1461,7 @@
     };
 
     return {
+      pending: mapRows(pendingMatch ? pendingMatch[1] : '', false),
       open: mapRows(openMatch ? openMatch[1] : '', false),
       done: mapRows(doneMatch ? doneMatch[1] : '', true)
     };
@@ -1414,13 +1474,17 @@
       '',
       `> 更新日期：${TODAY_STR} ｜ 定位：跨客户、跨来源的统一待办 Checking List（与网页看板实时双向同步）`,
       '> 来源覆盖：客户卡（现在要做什么 / 提醒日历 / 推进线）、会议纪要、邮件扫描、手工新增 / 旧工作清单并入。',
-      '> 维护规则：在网页看板中勾选完成、填写进展反馈或新增事项后会自动保存回本文件，请勿删改表头列名。',
+      '> 维护规则：从录音与邮件自动摘取的新任务先放入「待确认（录音与邮件摘取）」，经确认或修改后再并入正式「未完成待办」。在网页看板中勾选完成、填写进展反馈、确认并入或新增事项后会自动保存回本文件，请勿删改表头列名。',
       '',
-      '## 未完成待办',
+      '## 待确认（录音与邮件摘取）',
       '',
       '| 状态 | 分类 | 日期节点 | 归属 | 来源 | 待办事项 | 进展与反馈 | 更新日期 |',
       '|---|---|---|---|---|---|---|---|'
     ];
+    (state.parsed.todosPending || []).forEach(item => {
+      lines.push(`| [ ] | ${cleanCell(item.category)} | ${cleanCell(item.dueDate)} | ${cleanCell(item.owner)} | ${cleanCell(item.source)} | ${cleanCell(item.text)} | ${cleanCell(item.feedback)} | ${cleanCell(item.updated || TODAY_STR)} |`);
+    });
+    lines.push('', '## 未完成待办', '', '| 状态 | 分类 | 日期节点 | 归属 | 来源 | 待办事项 | 进展与反馈 | 更新日期 |', '|---|---|---|---|---|---|---|---|');
     state.parsed.todosOpen.forEach(item => {
       lines.push(`| [ ] | ${cleanCell(item.category)} | ${cleanCell(item.dueDate)} | ${cleanCell(item.owner)} | ${cleanCell(item.source)} | ${cleanCell(item.text)} | ${cleanCell(item.feedback)} | ${cleanCell(item.updated || TODAY_STR)} |`);
     });
@@ -1514,6 +1578,7 @@
     const todoParsed = parseTodosMd(state.raw.todosMd || '');
     state.parsed = {
       clients, products, targets, indications, cardMap, masterRows,
+      todosPending: todoParsed.pending,
       todosOpen: todoParsed.open,
       todosDone: todoParsed.done,
       overview: parseOverview(state.raw.overview || '')
@@ -1641,14 +1706,15 @@
 
   // ---------- Sync New Todos from Customer Cards ----------
   async function syncFromCustomerCards() {
+    const allExisting = [...(state.parsed.todosPending || []), ...state.parsed.todosOpen, ...state.parsed.todosDone];
     const existingKeys = new Set(
-      [...state.parsed.todosOpen, ...state.parsed.todosDone].map(t => `${t.owner}::${normKey(t.text).slice(0, 18)}`)
+      allExisting.map(t => `${t.owner}::${normKey(t.text).slice(0, 18)}`)
     );
     const hasSimilar = (owner, text) => {
       const nk = normKey(text);
       if (!nk) return true;
       if (existingKeys.has(`${owner}::${nk.slice(0, 18)}`)) return true;
-      return [...state.parsed.todosOpen, ...state.parsed.todosDone].some(item => {
+      return allExisting.some(item => {
         if (item.owner !== owner) return false;
         const ik = normKey(item.text);
         const minLen = Math.min(nk.length, ik.length, 14);
@@ -1717,6 +1783,7 @@
 
   function renderKB() {
     const { clients, products, targets, indications, masterRows, todosOpen } = state.parsed;
+    const todosPending = state.parsed.todosPending || [];
     const overdueLines = masterRows.filter(r => r.waitLevel === 'danger' || r.waitLevel === 'warn');
     const redLines = masterRows.filter(r => r.waitLevel === 'danger');
     const usLines = masterRows.filter(r => r.waitFor === '我方');
@@ -1747,7 +1814,7 @@
         <div class="kpi-card" data-kpi="todos">
           <div class="kpi-label">全局待办</div>
           <div class="kpi-value ${dueTodos.length ? 'danger' : 'accent'}">${todosOpen.length}</div>
-          <div class="kpi-sub">${dueTodos.length ? `今日及逾期提醒 ${dueTodos.length} 条` : '全部节点可控'}</div>
+          <div class="kpi-sub">${todosPending.length ? (dueTodos.length ? `今日及逾期 ${dueTodos.length} 条 · 待确认 ${todosPending.length} 条` : `另有 ${todosPending.length} 条录音/邮件待确认`) : (dueTodos.length ? `今日及逾期提醒 ${dueTodos.length} 条` : '全部节点可控')}</div>
         </div>
       </div>
 
@@ -1958,13 +2025,14 @@
     return String(text || '').replace(/^★\s*/, '');
   }
 
-  function renderSingleTodoRow(item, origIdx, isDoneView, clientSelectOpts, catSelectOpts) {
-    const listKey = isDoneView ? 'done' : 'open';
+  function renderSingleTodoRow(item, origIdx, listKey, clientSelectOpts, catSelectOpts) {
+    const isPendingView = listKey === 'pending';
+    const isDoneView = listKey === 'done';
     const isEditing = state.editingTodo && state.editingTodo.listKey === listKey && state.editingTodo.idx === origIdx;
     const editMode = isEditing ? state.editingTodo.mode : null;
     const clientCardKey = `客户-${item.owner}`;
     const hasClientCard = !!state.parsed.cardMap[clientCardKey];
-    const pinned = !isDoneView && isPinnedTodo(item);
+    const pinned = !isDoneView && !isPendingView && isPinnedTodo(item);
     const displayText = stripPinPrefix(item.text);
 
     let dueBadge = '';
@@ -1975,6 +2043,7 @@
     }
 
     const pinBadge = pinned ? `<span class="badge badge-red">紧急置顶</span>` : '';
+    const catBadge = isPendingView ? `<span class="badge badge-gray">建议：${esc(item.category)}</span>` : '';
     const srcBadge = `<span class="badge badge-gray">${esc(item.source)}</span>`;
     const ownerBadge = hasClientCard
       ? `<button class="link-pill" data-open-card="${esc(clientCardKey)}">${esc(item.owner)}</button>`
@@ -1982,11 +2051,14 @@
 
     return `
       <div class="todo-item ${isDoneView ? 'done' : ''} ${pinned ? 'pinned' : ''}">
-        <input type="checkbox" class="todo-check" data-todo-toggle="${listKey}:${origIdx}" ${isDoneView ? 'checked' : ''}>
+        ${isPendingView
+          ? `<span class="pending-dot" title="待确认任务"></span>`
+          : `<input type="checkbox" class="todo-check" data-todo-toggle="${listKey}:${origIdx}" ${isDoneView ? 'checked' : ''}>`}
         <div class="todo-body">
           <div class="todo-top">
             ${pinBadge}
             ${ownerBadge}
+            ${catBadge}
             ${dueBadge}
             ${srcBadge}
             <span style="font-size:11.5px;color:var(--text-muted);">${isDoneView ? `完成于 ${esc(item.updated)}` : ''}</span>
@@ -2000,7 +2072,7 @@
                 <input type="text" class="input-clean" style="flex:1;min-width:240px;" id="fbInput_${listKey}_${origIdx}" value="${esc(item.feedback)}" placeholder="写一条最新进展或备注（自动记下日期并同步）...">
               </div>
               <div class="todo-form-row" style="justify-content:space-between;">
-                ${hasClientCard ? `<label class="inline-sync-check"><input type="checkbox" id="fbSyncCard_${listKey}_${origIdx}" checked><span>同步记入 ${esc(item.owner)} 客户卡</span></label>` : '<span></span>'}
+                ${!isPendingView && hasClientCard ? `<label class="inline-sync-check"><input type="checkbox" id="fbSyncCard_${listKey}_${origIdx}" checked><span>同步记入 ${esc(item.owner)} 客户卡</span></label>` : '<span></span>'}
                 <div class="pill-group">
                   <button class="btn-ghost" style="padding:5px 11px;font-size:12.5px;" data-edit-cancel="1">取消</button>
                   <button class="btn-primary" style="padding:5px 13px;font-size:12.5px;" data-fb-save="${listKey}:${origIdx}">保存并同步</button>
@@ -2009,7 +2081,7 @@
             </div>
           ` : editMode === 'full' ? `
             <div class="inline-editor">
-              <div class="inline-editor-label">修改事项、分类或顺延节点</div>
+              <div class="inline-editor-label">${isPendingView ? '修改内容、归属、分类或节点，确认后并入总清单' : '修改事项、分类或顺延节点'}</div>
               <div class="todo-form-row">
                 <input type="text" class="input-clean" style="flex:1;min-width:260px;" id="edText_${listKey}_${origIdx}" value="${esc(displayText)}" placeholder="待办事项内容">
               </div>
@@ -2026,12 +2098,24 @@
                 <input type="text" class="input-clean" style="flex:1;min-width:240px;" id="edFb_${listKey}_${origIdx}" value="${esc(item.feedback)}" placeholder="进展备注（可选）">
               </div>
               <div class="todo-form-row" style="justify-content:space-between;">
-                ${hasClientCard ? `<label class="inline-sync-check"><input type="checkbox" id="edSyncCard_${listKey}_${origIdx}" checked><span>同步更新 ${esc(item.owner)} 客户卡的提醒日期与进展</span></label>` : '<span></span>'}
+                ${!isPendingView && hasClientCard ? `<label class="inline-sync-check"><input type="checkbox" id="edSyncCard_${listKey}_${origIdx}" checked><span>同步更新 ${esc(item.owner)} 客户卡的提醒日期与进展</span></label>` : '<span></span>'}
                 <div class="pill-group">
                   <button class="btn-ghost" style="padding:5px 11px;font-size:12.5px;" data-edit-cancel="1">取消</button>
-                  <button class="btn-primary" style="padding:5px 13px;font-size:12.5px;" data-full-save="${listKey}:${origIdx}">保存并同步</button>
+                  ${isPendingView ? `
+                    <button class="btn-ghost" style="padding:5px 11px;font-size:12.5px;" data-full-save="${listKey}:${origIdx}">仅保存修改</button>
+                    <button class="btn-primary" style="padding:5px 13px;font-size:12.5px;" data-full-merge="${listKey}:${origIdx}">保存并并入总清单</button>
+                  ` : `
+                    <button class="btn-primary" style="padding:5px 13px;font-size:12.5px;" data-full-save="${listKey}:${origIdx}">保存并同步</button>
+                  `}
                 </div>
               </div>
+            </div>
+          ` : isPendingView ? `
+            <div class="todo-actions">
+              <button class="btn-merge" data-todo-merge="${origIdx}">确认并入总清单</button>
+              <button class="text-action" data-todo-edit="pending:${origIdx}:full">修改后再并入</button>
+              <button class="text-action" data-todo-edit="pending:${origIdx}:feedback">${item.feedback ? '修改备注' : '+ 写备注'}</button>
+              <button class="text-action danger" data-todo-del="pending:${origIdx}">忽略删除</button>
             </div>
           ` : `
             <div class="todo-actions">
@@ -2047,9 +2131,11 @@
   }
 
   function renderTodos() {
+    const pendingList = state.parsed.todosPending || [];
     const openList = state.parsed.todosOpen;
     const doneList = state.parsed.todosDone;
     const weekLimit = addDays(TODAY_STR, 7);
+    const pendingCount = pendingList.length;
     const dueCount = openList.filter(t => t.dueDate && t.dueDate <= TODAY_STR).length;
     const weekCount = openList.filter(t => t.dueDate && t.dueDate <= weekLimit).length;
     const usCount = openList.filter(t => t.category === '我方待推进').length;
@@ -2057,7 +2143,10 @@
     const miscCount = openList.filter(t => t.category === '日常杂事').length;
     const longCount = openList.filter(t => t.category === '长期积累').length;
 
-    const ownerOptions = ['all', '全局', ...state.parsed.clients.map(c => c.displayName)];
+    const standardOwners = ['全局', ...state.parsed.clients.map(c => c.displayName)];
+    const extraOwners = [...new Set([...pendingList, ...openList, ...doneList].map(t => t.owner).filter(o => o && !standardOwners.includes(o)))];
+    const ownerOptions = ['all', ...standardOwners, ...extraOwners];
+    const isPendingOnlyView = state.todoFilter === 'pending';
     const isDoneView = state.todoFilter === 'done';
     const baseList = isDoneView ? doneList : openList;
 
@@ -2080,12 +2169,17 @@
       return a.origIdx - b.origIdx;
     });
 
+    const pendingItems = pendingList
+      .map((item, origIdx) => ({ item, origIdx }))
+      .filter(({ item }) => matchCommon(item));
+    sortOpen(pendingItems);
+
     // Separate long-term block when viewing all_open
     const longTermItems = openList
       .map((item, origIdx) => ({ item, origIdx }))
       .filter(({ item }) => item.category === '长期积累' && matchCommon(item));
 
-    const filtered = baseList
+    const filtered = isPendingOnlyView ? [] : baseList
       .map((item, origIdx) => ({ item, origIdx }))
       .filter(({ item }) => {
         if (!matchCommon(item)) return false;
@@ -2100,13 +2194,17 @@
         return true;
       });
 
-    if (!isDoneView) sortOpen(filtered);
+    if (!isDoneView && !isPendingOnlyView) sortOpen(filtered);
 
-    const clientSelectOpts = (selected) => ['全局', ...state.parsed.clients.map(c => c.displayName)]
-      .map(o => `<option value="${esc(o)}" ${o === selected ? 'selected' : ''}>${esc(o)}</option>`).join('');
+    const clientSelectOpts = (selected) => {
+      const opts = [...standardOwners];
+      if (selected && !opts.includes(selected)) opts.push(selected);
+      return opts.map(o => `<option value="${esc(o)}" ${o === selected ? 'selected' : ''}>${esc(o)}</option>`).join('');
+    };
     const catSelectOpts = (selected) => ['我方待推进', '等对方或数据', '日常杂事', '长期积累']
       .map(c => `<option value="${esc(c)}" ${c === selected ? 'selected' : ''}>${esc(c)}</option>`).join('');
 
+    const showDedicatedPendingBlock = isPendingOnlyView || (state.todoFilter === 'all_open' && pendingItems.length > 0);
     const showDedicatedLongBlock = state.todoFilter === 'all_open' && longTermItems.length > 0;
 
     return `
@@ -2114,7 +2212,7 @@
         <div class="kpi-card" data-todo-jump="all_open">
           <div class="kpi-label">待办总数</div>
           <div class="kpi-value accent">${openList.length}</div>
-          <div class="kpi-sub">含日常杂事 ${miscCount} 条与长期积累 ${longCount} 条</div>
+          <div class="kpi-sub">${pendingCount ? `另有 ${pendingCount} 条录音/邮件待确认` : `含日常杂事 ${miscCount} 条与长期积累 ${longCount} 条`}</div>
         </div>
         <div class="kpi-card" data-todo-jump="week">
           <div class="kpi-label">7 天内到期</div>
@@ -2136,6 +2234,7 @@
       <div class="toolbar">
         <div class="pill-group">
           <button class="pill ${state.todoFilter === 'all_open' ? 'active' : ''}" data-todo-filter="all_open">全部待办 <span class="cnt">${openList.length}</span></button>
+          <button class="pill ${state.todoFilter === 'pending' ? 'active' : (pendingCount ? 'pill-amber' : '')}" data-todo-filter="pending">待确认 <span class="cnt">${pendingCount}</span></button>
           <button class="pill ${state.todoFilter === 'us' ? 'active' : ''}" data-todo-filter="us">我方待推进 <span class="cnt">${usCount}</span></button>
           <button class="pill ${state.todoFilter === 'wait' ? 'active' : ''}" data-todo-filter="wait">等对方或数据 <span class="cnt">${waitCount}</span></button>
           <button class="pill ${state.todoFilter === 'misc' ? 'active' : ''}" data-todo-filter="misc">日常杂事 <span class="cnt">${miscCount}</span></button>
@@ -2154,6 +2253,24 @@
         </div>
       </div>
 
+      ${showDedicatedPendingBlock ? `
+        <section class="pending-card">
+          <div class="pending-header">
+            <div class="pending-title">
+              <span>待确认（录音与邮件自动摘取）</span>
+              <span class="badge badge-amber">${pendingItems.length} 条</span>
+              <span class="pending-sub">先核对或修改，确认后再并入正式总清单</span>
+            </div>
+            ${pendingItems.length > 1 ? `<button class="btn-ghost" style="padding:4px 10px;font-size:12px;" id="mergeAllPendingBtn">全部并入总清单</button>` : ''}
+          </div>
+          <div>
+            ${pendingItems.length === 0
+              ? `<div class="empty-state">当前没有待确认的录音或邮件任务</div>`
+              : pendingItems.map(({ item, origIdx }) => renderSingleTodoRow(item, origIdx, 'pending', clientSelectOpts, catSelectOpts)).join('')}
+          </div>
+        </section>
+      ` : ''}
+
       ${showDedicatedLongBlock ? `
         <section class="longterm-card">
           <div class="longterm-header">
@@ -2165,28 +2282,30 @@
             <button class="btn-ghost" style="padding:4px 10px;font-size:12px;" id="quickAddLongBtn">+ 记一条长期积累</button>
           </div>
           <div>
-            ${longTermItems.map(({ item, origIdx }) => renderSingleTodoRow(item, origIdx, false, clientSelectOpts, catSelectOpts)).join('')}
+            ${longTermItems.map(({ item, origIdx }) => renderSingleTodoRow(item, origIdx, 'open', clientSelectOpts, catSelectOpts)).join('')}
           </div>
         </section>
       ` : ''}
 
-      <div class="todo-panel">
-        <div class="todo-add-bar ${state.showAddTodo ? 'open' : ''}" id="todoAddBar">
-          <div class="todo-form-row">
-            <select id="newTodoOwner" class="select-clean">${clientSelectOpts('全局')}</select>
-            <select id="newTodoCat" class="select-clean">${catSelectOpts(state.newTodoDefaultCat || '我方待推进')}</select>
-            <input id="newTodoDate" type="date" class="input-clean" title="可选日期节点">
-            <input id="newTodoText" type="text" class="input-clean" style="flex:1;min-width:260px;" placeholder="输入待办事项内容，按回车保存...">
+      ${!isPendingOnlyView ? `
+        <div class="todo-panel">
+          <div class="todo-add-bar ${state.showAddTodo ? 'open' : ''}" id="todoAddBar">
+            <div class="todo-form-row">
+              <select id="newTodoOwner" class="select-clean">${clientSelectOpts('全局')}</select>
+              <select id="newTodoCat" class="select-clean">${catSelectOpts(state.newTodoDefaultCat || '我方待推进')}</select>
+              <input id="newTodoDate" type="date" class="input-clean" title="可选日期节点">
+              <input id="newTodoText" type="text" class="input-clean" style="flex:1;min-width:260px;" placeholder="输入待办事项内容，按回车保存...">
+            </div>
+            <div class="todo-form-row">
+              <input id="newTodoFeedback" type="text" class="input-clean" style="flex:1;" placeholder="可选：初始进展或备注">
+              <button class="btn-ghost" id="cancelAddTodoBtn">收起</button>
+              <button class="btn-primary" id="saveAddTodoBtn">加入并同步</button>
+            </div>
           </div>
-          <div class="todo-form-row">
-            <input id="newTodoFeedback" type="text" class="input-clean" style="flex:1;" placeholder="可选：初始进展或备注">
-            <button class="btn-ghost" id="cancelAddTodoBtn">收起</button>
-            <button class="btn-primary" id="saveAddTodoBtn">加入并同步</button>
-          </div>
-        </div>
 
-        ${filtered.length === 0 ? `<div class="empty-state">${isDoneView ? '还没有已完成的待办记录' : '当前筛选下没有待办事项'}</div>` : filtered.map(({ item, origIdx }) => renderSingleTodoRow(item, origIdx, isDoneView, clientSelectOpts, catSelectOpts)).join('')}
-      </div>
+          ${filtered.length === 0 ? `<div class="empty-state">${isDoneView ? '还没有已完成的待办记录' : '当前筛选下没有待办事项'}</div>` : filtered.map(({ item, origIdx }) => renderSingleTodoRow(item, origIdx, isDoneView ? 'done' : 'open', clientSelectOpts, catSelectOpts)).join('')}
+        </div>
+      ` : ''}
     `;
   }
 
@@ -2611,9 +2730,45 @@
     }
     if (e.target.closest('#toggleAddTodoBtn')) {
       state.newTodoDefaultCat = '我方待推进';
+      if (state.todoFilter === 'pending' || state.todoFilter === 'done') state.todoFilter = 'all_open';
       state.showAddTodo = !state.showAddTodo;
       render();
       if (state.showAddTodo) setTimeout(() => document.getElementById('newTodoText')?.focus(), 40);
+      return;
+    }
+    const mergeBtn = e.target.closest('[data-todo-merge]');
+    if (mergeBtn) {
+      const idx = Number(mergeBtn.dataset.todoMerge);
+      const pending = state.parsed.todosPending || [];
+      const [moved] = pending.splice(idx, 1);
+      if (moved) {
+        moved.done = false;
+        moved.updated = TODAY_STR;
+        state.parsed.todosOpen.unshift(moved);
+        state.editingTodo = null;
+        render();
+        await saveTodosToCloud('已并入总清单并同步');
+      }
+      return;
+    }
+    if (e.target.closest('#mergeAllPendingBtn')) {
+      const pending = state.parsed.todosPending || [];
+      const toMerge = [];
+      const remaining = [];
+      pending.forEach(item => {
+        const ownerOk = state.todoOwner === 'all' || item.owner === state.todoOwner;
+        const searchOk = !state.search || matchesSearch([item.owner, item.text, item.feedback, item.source, item.dueDate].join(' '));
+        if (ownerOk && searchOk) toMerge.push(item);
+        else remaining.push(item);
+      });
+      if (!toMerge.length) return;
+      if (!confirm(`确认将这 ${toMerge.length} 条待确认任务全部并入总清单吗？`)) return;
+      toMerge.forEach(item => { item.done = false; item.updated = TODAY_STR; });
+      state.parsed.todosPending = remaining;
+      state.parsed.todosOpen = [...toMerge, ...state.parsed.todosOpen];
+      state.editingTodo = null;
+      render();
+      await saveTodosToCloud(`已将 ${toMerge.length} 条任务并入总清单并同步`);
       return;
     }
     if (e.target.closest('#cancelAddTodoBtn')) { state.showAddTodo = false; render(); return; }
@@ -2670,11 +2825,17 @@
       return;
     }
 
-    // Save full edit
+    // Save full edit (optionally merge pending item into main list)
     const fullSave = e.target.closest('[data-full-save]');
     if (fullSave) {
       const [listKey, idxStr] = fullSave.dataset.fullSave.split(':');
-      saveFullTodoEdit(listKey, Number(idxStr));
+      saveFullTodoEdit(listKey, Number(idxStr), false);
+      return;
+    }
+    const fullMerge = e.target.closest('[data-full-merge]');
+    if (fullMerge) {
+      const [listKey, idxStr] = fullMerge.dataset.fullMerge.split(':');
+      saveFullTodoEdit(listKey, Number(idxStr), true);
       return;
     }
 
@@ -2682,11 +2843,13 @@
     const delBtn = e.target.closest('[data-todo-del]');
     if (delBtn) {
       const [listKey, idxStr] = delBtn.dataset.todoDel.split(':');
-      if (!confirm('确认删除这条待办吗？')) return;
-      const arr = listKey === 'done' ? state.parsed.todosDone : state.parsed.todosOpen;
+      const msg = listKey === 'pending' ? '确认忽略并删除这条待确认任务吗？' : '确认删除这条待办吗？';
+      if (!confirm(msg)) return;
+      const arr = getTodoArray(listKey);
       arr.splice(Number(idxStr), 1);
+      state.editingTodo = null;
       render();
-      await saveTodosToCloud('已删除并同步到云端');
+      await saveTodosToCloud(listKey === 'pending' ? '已忽略并同步到云端' : '已删除并同步到云端');
     }
   });
 
@@ -2749,12 +2912,18 @@
     await saveTodosToCloud();
   }
 
+  function getTodoArray(listKey) {
+    if (listKey === 'done') return state.parsed.todosDone;
+    if (listKey === 'pending') return state.parsed.todosPending;
+    return state.parsed.todosOpen;
+  }
+
   async function saveFeedbackOnly(listKey, idx) {
     const input = document.getElementById(`fbInput_${listKey}_${idx}`);
     if (!input) return;
     const syncCheck = document.getElementById(`fbSyncCard_${listKey}_${idx}`);
     const syncToCard = syncCheck ? syncCheck.checked : false;
-    const arr = listKey === 'done' ? state.parsed.todosDone : state.parsed.todosOpen;
+    const arr = getTodoArray(listKey);
     const item = arr[idx];
     if (!item) return;
 
@@ -2774,8 +2943,8 @@
     });
   }
 
-  async function saveFullTodoEdit(listKey, idx) {
-    const arr = listKey === 'done' ? state.parsed.todosDone : state.parsed.todosOpen;
+  async function saveFullTodoEdit(listKey, idx, mergeToOpen = false) {
+    const arr = getTodoArray(listKey);
     const item = arr[idx];
     if (!item) return;
 
@@ -2806,6 +2975,16 @@
     item.dueDate = newDate;
     item.feedback = newFb;
     item.updated = TODAY_STR;
+
+    if (mergeToOpen && listKey === 'pending') {
+      arr.splice(idx, 1);
+      item.done = false;
+      state.parsed.todosOpen.unshift(item);
+      state.editingTodo = null;
+      render();
+      await saveTodosToCloud('已修改并并入总清单');
+      return;
+    }
 
     const syncToCard = syncEl ? syncEl.checked : false;
     state.editingTodo = null;
