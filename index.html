@@ -1,0 +1,2798 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>城堡总控台</title>
+<style>
+  :root {
+    --bg: #F6F5F0;
+    --bg-subtle: #EFECE4;
+    --surface: #FFFFFF;
+    --surface-hover: #FCFBF8;
+    --border: #E5E1D8;
+    --border-strong: #D4CFC3;
+    --text: #1B2028;
+    --text-secondary: #58606E;
+    --text-muted: #848C99;
+    --accent: #1C4E5A;
+    --accent-hover: #153D47;
+    --accent-soft: #EBF4F6;
+    --blue-bg: #EFF6FF;
+    --blue-text: #1D4ED8;
+    --blue-border: #BFDBFE;
+    --amber-bg: #FFFBEB;
+    --amber-text: #B45309;
+    --amber-border: #FDE68A;
+    --red-bg: #FEF2F2;
+    --red-text: #B91C1C;
+    --red-border: #FECACA;
+    --green-bg: #ECFDF5;
+    --green-text: #047857;
+    --green-border: #A7F3D0;
+    --gray-bg: #F3F4F6;
+    --gray-text: #4B5563;
+    --shadow-sm: 0 1px 2px rgba(27, 32, 40, 0.04);
+    --shadow-md: 0 6px 20px rgba(27, 32, 40, 0.07);
+    --shadow-lg: 0 20px 50px rgba(27, 32, 40, 0.16);
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+
+  /* Lock Screen */
+  .lock-screen {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: radial-gradient(circle at top left, #EEF5F6 0%, var(--bg) 52%, #F1EDE4 100%);
+  }
+  .lock-card {
+    width: 100%;
+    max-width: 430px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 32px 30px 28px;
+    box-shadow: var(--shadow-lg);
+  }
+  .lock-logo {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #1C4E5A, #2D6E7E);
+    color: #fff;
+    font-size: 20px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 18px;
+  }
+  .lock-card h1 {
+    font-size: 22px;
+    font-weight: 700;
+    margin-bottom: 6px;
+    letter-spacing: -0.01em;
+  }
+  .lock-sub {
+    font-size: 13.5px;
+    color: var(--text-secondary);
+    margin-bottom: 22px;
+  }
+  .lock-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 7px;
+    color: var(--text);
+  }
+  .lock-input {
+    width: 100%;
+    padding: 11px 14px;
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+    background: #FCFBF9;
+    margin-bottom: 12px;
+    transition: all 0.15s;
+  }
+  .lock-input:focus {
+    background: var(--surface);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(28, 78, 90, 0.12);
+  }
+  .lock-remember {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin-bottom: 18px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .lock-remember input {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--accent);
+  }
+  .lock-btn {
+    width: 100%;
+    padding: 11px 16px;
+    border: none;
+    border-radius: 10px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 14.5px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.16s;
+  }
+  .lock-btn:hover { background: var(--accent-hover); }
+  .lock-btn:disabled { opacity: 0.65; cursor: not-allowed; }
+  .lock-error {
+    margin-top: 12px;
+    padding: 9px 12px;
+    border-radius: 9px;
+    background: var(--red-bg);
+    border: 1px solid var(--red-border);
+    color: var(--red-text);
+    font-size: 12.5px;
+    display: none;
+  }
+  .lock-error.show { display: block; }
+  .lock-help {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid #F0EDE6;
+    font-size: 12.5px;
+    color: var(--text-muted);
+  }
+  .lock-help summary {
+    cursor: pointer;
+    color: var(--accent);
+    font-weight: 600;
+    outline: none;
+  }
+  .lock-help ol {
+    margin-top: 10px;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: var(--text-secondary);
+  }
+
+  /* App Shell */
+  .app-shell { display: none; }
+  .app-shell.unlocked { display: block; }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar-inner {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-right: 8px;
+  }
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #1C4E5A, #2D6E7E);
+    color: #fff;
+    font-weight: 700;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .brand-text h1 {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+  }
+  .brand-text .sub {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .main-nav {
+    display: flex;
+    background: var(--bg);
+    padding: 4px;
+    border-radius: 11px;
+    border: 1px solid var(--border);
+    gap: 2px;
+  }
+  .main-nav button {
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 13.5px;
+    font-weight: 600;
+    padding: 7px 15px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.16s ease;
+    font-family: inherit;
+  }
+  .main-nav button:hover { color: var(--text); }
+  .main-nav button.active {
+    background: var(--surface);
+    color: var(--accent);
+    box-shadow: var(--shadow-sm);
+  }
+  .nav-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 1px 7px;
+    border-radius: 99px;
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .nav-badge.alert {
+    background: var(--red-bg);
+    color: var(--red-text);
+  }
+
+  .topbar-right {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .search-box {
+    position: relative;
+    width: 230px;
+  }
+  .search-box input {
+    width: 100%;
+    padding: 8px 30px 8px 32px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 13px;
+    font-family: inherit;
+    outline: none;
+    transition: all 0.15s ease;
+  }
+  .search-box input:focus {
+    background: var(--surface);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(28, 78, 90, 0.1);
+  }
+  .search-icon {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-muted);
+    font-size: 13px;
+    pointer-events: none;
+  }
+  .search-clear {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    border: none;
+    background: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 14px;
+    display: none;
+  }
+  .search-clear.show { display: block; }
+
+  .sync-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+    background: var(--green-bg);
+    border: 1px solid var(--green-border);
+    color: var(--green-text);
+    white-space: nowrap;
+  }
+  .sync-pill.syncing {
+    background: var(--amber-bg);
+    border-color: var(--amber-border);
+    color: var(--amber-text);
+  }
+  .sync-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .icon-btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-secondary);
+    padding: 7px 11px;
+    border-radius: 10px;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    font-family: inherit;
+  }
+  .icon-btn:hover {
+    border-color: var(--border-strong);
+    color: var(--text);
+    background: var(--surface-hover);
+  }
+
+  /* Main Container */
+  .container {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 20px 24px 64px;
+  }
+
+  /* KPI Strip */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 16px 18px;
+    box-shadow: var(--shadow-sm);
+    cursor: pointer;
+    transition: all 0.16s ease;
+  }
+  .kpi-card:hover {
+    border-color: var(--accent);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-md);
+  }
+  .kpi-label {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-weight: 500;
+    margin-bottom: 6px;
+  }
+  .kpi-value {
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+  }
+  .kpi-value.accent { color: var(--accent); }
+  .kpi-value.warn { color: var(--amber-text); }
+  .kpi-value.danger { color: var(--red-text); }
+  .kpi-value.blue { color: var(--blue-text); }
+  .kpi-sub {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    margin-top: 4px;
+  }
+
+  /* Toolbar */
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .pill-group {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .pill {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-secondary);
+    padding: 6px 13px;
+    border-radius: 99px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    font-family: inherit;
+  }
+  .pill:hover {
+    border-color: var(--border-strong);
+    color: var(--text);
+  }
+  .pill.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .pill .cnt {
+    opacity: 0.78;
+    font-size: 11.5px;
+    margin-left: 3px;
+  }
+
+  .select-clean {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    padding: 6px 12px;
+    border-radius: 9px;
+    font-size: 13px;
+    font-family: inherit;
+    outline: none;
+    cursor: pointer;
+  }
+  .select-clean:focus { border-color: var(--accent); }
+
+  .btn-primary {
+    border: none;
+    background: var(--accent);
+    color: #fff;
+    padding: 7px 14px;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .btn-primary:hover { background: var(--accent-hover); }
+
+  .btn-ghost {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    padding: 7px 13px;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .btn-ghost:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  /* Badges */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border-radius: 99px;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+  .badge-red { background: var(--red-bg); color: var(--red-text); border: 1px solid var(--red-border); }
+  .badge-amber { background: var(--amber-bg); color: var(--amber-text); border: 1px solid var(--amber-border); }
+  .badge-blue { background: var(--blue-bg); color: var(--blue-text); border: 1px solid var(--blue-border); }
+  .badge-green { background: var(--green-bg); color: var(--green-text); border: 1px solid var(--green-border); }
+  .badge-gray { background: var(--gray-bg); color: var(--gray-text); border: 1px solid #E5E7EB; }
+  .badge-accent { background: var(--accent-soft); color: var(--accent); border: 1px solid #CBE1E6; }
+
+  /* Card Grid */
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .entity-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 18px 20px;
+    box-shadow: var(--shadow-sm);
+    cursor: pointer;
+    transition: all 0.16s ease;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .entity-card:hover {
+    border-color: var(--accent);
+    box-shadow: var(--shadow-md);
+    transform: translateY(-2px);
+  }
+  .entity-card.has-danger { border-left: 4px solid #DC2626; }
+  .entity-card.has-warn { border-left: 4px solid #D97706; }
+
+  .card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .card-title {
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: -0.01em;
+  }
+  .card-meta {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+  .card-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .card-summary {
+    font-size: 13px;
+    color: var(--text-secondary);
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .card-next {
+    font-size: 12.5px;
+    color: var(--text);
+    background: var(--bg);
+    padding: 8px 11px;
+    border-radius: 8px;
+    border-left: 3px solid var(--accent);
+  }
+  .card-next strong { color: var(--accent); font-weight: 600; }
+  .card-reminder {
+    background: var(--amber-bg);
+    border: 1px solid var(--amber-border);
+    color: var(--amber-text);
+    padding: 7px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .card-reminder.overdue {
+    background: var(--red-bg);
+    border-color: var(--red-border);
+    color: var(--red-text);
+  }
+  .card-footer {
+    margin-top: auto;
+    padding-top: 8px;
+    border-top: 1px solid #F0EDE6;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  /* Master Table */
+  .table-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+    overflow-x: auto;
+  }
+  table.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  table.data-table th {
+    text-align: left;
+    padding: 12px 14px;
+    background: #FAF9F6;
+    border-bottom: 1px solid var(--border);
+    color: var(--text-secondary);
+    font-weight: 600;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  table.data-table td {
+    padding: 12px 14px;
+    border-bottom: 1px solid #F1EFE9;
+    vertical-align: top;
+    color: var(--text);
+  }
+  table.data-table tr:last-child td { border-bottom: none; }
+  table.data-table tbody tr:hover td { background: #FAF9F5; }
+
+  .link-pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+    font-size: 12px;
+    cursor: pointer;
+    text-decoration: none;
+    margin: 2px 3px 2px 0;
+    border: none;
+    font-family: inherit;
+    white-space: nowrap;
+    transition: background 0.12s;
+  }
+  .link-pill:hover { background: #D7EAEF; }
+
+  /* Todo View */
+  .todo-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+  }
+  .todo-add-bar {
+    padding: 16px 20px;
+    background: #FAF9F6;
+    border-bottom: 1px solid var(--border);
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .todo-add-bar.open { display: flex; }
+  .todo-form-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .input-clean {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 13.5px;
+    font-family: inherit;
+    outline: none;
+  }
+  .input-clean:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(28, 78, 90, 0.1);
+  }
+  .todo-item {
+    padding: 15px 20px;
+    border-bottom: 1px solid #F1EFE9;
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    transition: background 0.12s ease;
+  }
+  .todo-item:last-child { border-bottom: none; }
+  .todo-item:hover { background: #FCFBF9; }
+  .todo-item.done { opacity: 0.68; background: #FAF9F7; }
+
+  .todo-check {
+    width: 20px;
+    height: 20px;
+    margin-top: 2px;
+    accent-color: var(--accent);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .todo-body { flex: 1; min-width: 0; }
+  .todo-top {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+    margin-bottom: 5px;
+  }
+  .todo-text {
+    font-size: 14px;
+    color: var(--text);
+    font-weight: 500;
+    line-height: 1.55;
+  }
+  .todo-item.done .todo-text {
+    text-decoration: line-through;
+    color: var(--text-muted);
+  }
+  .todo-feedback-box {
+    margin-top: 8px;
+    padding: 8px 12px;
+    background: #F4F8F9;
+    border-left: 3px solid var(--accent);
+    border-radius: 6px;
+    font-size: 12.5px;
+    color: var(--text-secondary);
+  }
+  .todo-actions {
+    margin-top: 8px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .text-action {
+    border: none;
+    background: none;
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 2px 4px;
+    font-family: inherit;
+  }
+  .text-action:hover { text-decoration: underline; }
+  .text-action.muted { color: var(--text-muted); font-weight: 500; }
+  .text-action.danger { color: var(--red-text); font-weight: 500; }
+
+  .feedback-editor {
+    margin-top: 8px;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .feedback-editor input { flex: 1; min-width: 220px; }
+
+  /* Roadmap View */
+  .stage-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  .stage-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 18px;
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .stage-num { font-size: 11.5px; font-weight: 700; color: var(--accent); }
+  .stage-title { font-size: 15.5px; font-weight: 700; color: var(--text); }
+  .stage-desc { font-size: 12.5px; color: var(--text-secondary); }
+  .stage-goal { font-size: 12px; color: var(--text-muted); margin-top: auto; padding-top: 6px; }
+  .progress-bar { height: 7px; background: var(--bg-subtle); border-radius: 99px; overflow: hidden; margin-top: 4px; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, #1C4E5A, #368899); border-radius: 99px; }
+  .stage-status { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: var(--accent); }
+
+  .roadmap-columns {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 18px;
+  }
+  .section-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 20px 22px;
+    box-shadow: var(--shadow-sm);
+    margin-bottom: 18px;
+  }
+  .section-card h2 {
+    font-size: 15.5px;
+    font-weight: 700;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .roadmap-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .roadmap-list li {
+    font-size: 13.5px;
+    line-height: 1.6;
+    padding: 10px 12px;
+    border-radius: 9px;
+    background: var(--bg);
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+  .roadmap-list li.active-item { background: var(--accent-soft); border: 1px solid #C6E0E6; }
+  .roadmap-list li.done-item { background: #FAFBF9; border: 1px solid #E8EFEA; }
+  .rm-icon {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+    margin-top: 2px;
+  }
+  .rm-icon.done { background: var(--green-bg); color: var(--green-text); }
+  .rm-icon.doing { background: var(--accent); color: #fff; }
+  .rm-icon.todo { background: var(--surface); border: 1.5px solid var(--border-strong); color: var(--text-muted); }
+
+  /* Drawer & Modals */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(20, 25, 32, 0.42);
+    backdrop-filter: blur(3px);
+    z-index: 60;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .overlay.open { display: flex; }
+
+  .drawer {
+    background: var(--surface);
+    border-radius: var(--radius-lg);
+    width: 100%;
+    max-width: 960px;
+    max-height: 88vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: var(--shadow-lg);
+    overflow: hidden;
+  }
+  .drawer-header {
+    padding: 18px 24px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    background: #FCFBF8;
+  }
+  .drawer-title-wrap { display: flex; flex-direction: column; gap: 6px; }
+  .drawer-top-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .drawer-title { font-size: 20px; font-weight: 700; }
+  .drawer-close {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-secondary);
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    font-size: 18px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .drawer-close:hover { background: var(--bg); color: var(--text); }
+  .drawer-summary {
+    padding: 14px 24px;
+    background: #F8F7F3;
+    border-bottom: 1px solid var(--border);
+  }
+  .drawer-summary ul {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+  .drawer-summary li::before {
+    content: "•";
+    color: var(--accent);
+    font-weight: 700;
+    margin-right: 8px;
+  }
+  .drawer-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 10px 24px 0;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    background: var(--surface);
+  }
+  .drawer-tab {
+    border: none;
+    background: transparent;
+    padding: 8px 14px 10px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+    font-family: inherit;
+  }
+  .drawer-tab:hover { color: var(--text); }
+  .drawer-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .drawer-body {
+    padding: 20px 24px 28px;
+    overflow-y: auto;
+    flex: 1;
+    font-size: 13.5px;
+  }
+  .md-content h3 { font-size: 14.5px; font-weight: 700; margin: 14px 0 8px; color: var(--accent); }
+  .md-content h3:first-child { margin-top: 0; }
+  .md-content ul { padding-left: 18px; margin-bottom: 12px; }
+  .md-content li { margin-bottom: 7px; line-height: 1.65; }
+  .md-content p { margin-bottom: 10px; line-height: 1.65; }
+  .md-content blockquote {
+    border-left: 3px solid var(--border-strong);
+    padding: 6px 12px;
+    color: var(--text-muted);
+    background: var(--bg);
+    border-radius: 6px;
+    margin: 10px 0;
+    font-size: 12.5px;
+  }
+  .md-content code { background: var(--bg-subtle); padding: 1px 6px; border-radius: 4px; font-size: 12.5px; }
+  .md-content table { width: 100%; border-collapse: collapse; margin: 10px 0 14px; font-size: 12.5px; }
+  .md-content th {
+    background: #FAF9F6;
+    border: 1px solid var(--border);
+    padding: 8px 10px;
+    text-align: left;
+    font-weight: 600;
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+  .md-content td {
+    border: 1px solid var(--border);
+    padding: 8px 10px;
+    vertical-align: top;
+    min-width: 90px;
+  }
+
+  .modal-card {
+    background: var(--surface);
+    border-radius: var(--radius-lg);
+    width: 100%;
+    max-width: 560px;
+    padding: 22px 24px;
+    box-shadow: var(--shadow-lg);
+  }
+  .modal-card h3 { font-size: 17px; margin-bottom: 8px; }
+  .modal-card p { font-size: 13.5px; color: var(--text-secondary); margin-bottom: 14px; }
+  .modal-card textarea {
+    width: 100%;
+    min-height: 150px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    font-size: 13.5px;
+    font-family: inherit;
+    resize: vertical;
+    outline: none;
+    margin-bottom: 12px;
+  }
+  .modal-card textarea:focus { border-color: var(--accent); }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px; }
+
+  .toast {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    background: #1B2028;
+    color: #fff;
+    padding: 11px 18px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 500;
+    box-shadow: var(--shadow-lg);
+    opacity: 0;
+    transform: translateY(10px);
+    pointer-events: none;
+    transition: all 0.22s ease;
+    z-index: 90;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .toast.success { background: #065F46; }
+  .toast.warn { background: #92400E; }
+
+  .empty-state { padding: 46px 20px; text-align: center; color: var(--text-muted); font-size: 14px; }
+
+  @media (max-width: 1100px) {
+    .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stage-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .roadmap-columns { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 720px) {
+    .topbar-inner { padding: 10px 14px; }
+    .container { padding: 14px; }
+    .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .card-grid { grid-template-columns: 1fr; }
+    .stage-grid { grid-template-columns: 1fr; }
+    .search-box { width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Lock Screen (zero private data shown before unlock) -->
+<section class="lock-screen" id="lockScreen">
+  <div class="lock-card">
+    <div class="lock-logo">城</div>
+    <h1>城堡总控台</h1>
+    <p class="lock-sub">本页面为私密空壳入口，不包含任何业务内容。输入专属通行密码后，将实时直连你的私密笔记。</p>
+    <form id="loginForm">
+      <label class="lock-label" for="tokenInput">专属通行密码</label>
+      <input id="tokenInput" class="lock-input" type="password" placeholder="粘贴你的专属通行密码" autocomplete="off" required>
+      <label class="lock-remember">
+        <input id="rememberCheck" type="checkbox" checked>
+        <span>在这台设备上记住密码（下次打开直接进）</span>
+      </label>
+      <button id="loginBtn" class="lock-btn" type="submit">解锁进入看板</button>
+      <div id="loginError" class="lock-error"></div>
+    </form>
+    <details class="lock-help">
+      <summary>忘记或还没有通行密码？点这里查看</summary>
+      <ol>
+        <li>如果你之前为工作电脑生成过单空间同步专用密码，直接粘贴那一串即可。</li>
+        <li>也可以请助手给你直达链接，生成一串仅限当前私密空间读写的新密码，粘贴进来点解锁就行。</li>
+        <li>在公用电脑上使用时，取消勾选「记住密码」，用完点右上角「锁定退出」即可清除。</li>
+      </ol>
+    </details>
+  </div>
+</section>
+
+<!-- Main Application (hidden until unlocked) -->
+<div class="app-shell" id="appShell">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">城</div>
+        <div class="brand-text">
+          <h1>城堡总控看板</h1>
+          <div class="sub" id="todayLabel">加载中...</div>
+        </div>
+      </div>
+
+      <nav class="main-nav" aria-label="主导航">
+        <button data-tab="kb" class="active">知识库看板</button>
+        <button data-tab="todos">全局待办 <span class="nav-badge" id="navTodoCount">0</span></button>
+        <button data-tab="roadmap">开发地图</button>
+      </nav>
+
+      <div class="topbar-right">
+        <div class="search-box">
+          <span class="search-icon">⌕</span>
+          <input id="globalSearch" type="text" placeholder="搜索客户、产品、靶点、待办...">
+          <button id="searchClear" class="search-clear" title="清空搜索">×</button>
+        </div>
+        <span id="syncPill" class="sync-pill">
+          <span class="sync-dot"></span>
+          <span id="syncPillText">云端实时同步</span>
+        </span>
+        <button id="refreshBtn" class="icon-btn" title="立刻拉取云端最新笔记">刷新</button>
+        <button id="lockOutBtn" class="icon-btn" title="退出并锁定本机">锁定</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" id="appMain"></main>
+</div>
+
+<!-- Card Detail Drawer -->
+<div class="overlay" id="cardOverlay">
+  <div class="drawer" role="dialog" aria-modal="true">
+    <div class="drawer-header">
+      <div class="drawer-title-wrap">
+        <div class="drawer-top-row">
+          <button id="drawerBackBtn" class="btn-ghost" style="display:none;padding:4px 10px;font-size:12px;">← 返回上一张</button>
+          <span class="badge badge-accent" id="drawerTypeBadge">卡片</span>
+          <span class="drawer-title" id="drawerTitle"></span>
+        </div>
+        <div style="font-size:12px;color:var(--text-muted);" id="drawerMeta"></div>
+      </div>
+      <button class="drawer-close" id="drawerCloseBtn" title="关闭">×</button>
+    </div>
+    <div class="drawer-summary" id="drawerSummary"></div>
+    <div class="drawer-tabs" id="drawerTabs"></div>
+    <div class="drawer-body md-content" id="drawerBody"></div>
+  </div>
+</div>
+
+<!-- Batch Import Modal -->
+<div class="overlay" id="importOverlay">
+  <div class="modal-card" role="dialog" aria-modal="true">
+    <h3>批量导入待办或旧工作清单</h3>
+    <p>把旧清单内容一行一条粘贴进来，点确认后会立刻同步保存到你的私密笔记，所有设备打开都能看到。</p>
+    <div class="todo-form-row" style="margin-bottom:10px;">
+      <select id="importOwner" class="select-clean"></select>
+      <select id="importCategory" class="select-clean">
+        <option value="手工与旧清单">归类：手工与旧清单</option>
+        <option value="我方待推进">归类：我方待推进</option>
+        <option value="近期节点">归类：近期节点</option>
+        <option value="等对方或数据">归类：等对方或数据</option>
+      </select>
+      <select id="importSource" class="select-clean">
+        <option value="旧工作清单">来源：旧工作清单</option>
+        <option value="手工新增">来源：手工新增</option>
+        <option value="会议纪要">来源：会议纪要</option>
+        <option value="邮件扫描">来源：邮件扫描</option>
+      </select>
+    </div>
+    <textarea id="importTextarea" placeholder="一行一条，直接粘贴即可..."></textarea>
+    <div class="modal-actions">
+      <button class="btn-ghost" id="importCancelBtn">取消</button>
+      <button class="btn-primary" id="importConfirmBtn">批量加入并同步</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  const OWNER = 'shuibingyue07';
+  const REPO = 'HR';
+  const BRANCH = 'main';
+  const STORAGE_KEY = 'castle_board_key_v1';
+
+  // ---------- Date Utilities ----------
+  function formatDateYMD(d) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+  function formatDateMD(d) {
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${m}-${day}`;
+  }
+  function parseYMD(str) {
+    if (!str) return null;
+    const m = String(str).match(/(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return null;
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  }
+  function daysBetween(olderDate, newerDate) {
+    if (!olderDate || !newerDate) return null;
+    const a = new Date(olderDate.getFullYear(), olderDate.getMonth(), olderDate.getDate());
+    const b = new Date(newerDate.getFullYear(), newerDate.getMonth(), newerDate.getDate());
+    return Math.max(0, Math.floor((b - a) / 86400000));
+  }
+
+  const TODAY = new Date();
+  const TODAY_STR = formatDateYMD(TODAY);
+  const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+  document.getElementById('todayLabel').textContent = `${TODAY_STR} ${WEEKDAYS[TODAY.getDay()]}`;
+
+  // ---------- State ----------
+  const state = {
+    token: '',
+    todosSha: null,
+    saveQueue: Promise.resolve(),
+    activeTab: sessionStorage.getItem('castle_tab') || 'kb',
+    kbSubTab: sessionStorage.getItem('castle_kb_sub') || 'clients',
+    clientFilter: 'all',
+    masterFilter: 'all',
+    masterClient: 'all',
+    todoFilter: 'all_open',
+    todoOwner: 'all',
+    search: '',
+    showAddTodo: false,
+    editingFeedbackIdx: null,
+    editingFeedbackList: null,
+    drawerHistory: [],
+    drawerActiveTabIdx: 0,
+    raw: {
+      overview: '',
+      todosMd: '',
+      cards: { clients: {}, products: {}, targets: {}, indications: {} }
+    },
+    parsed: {
+      clients: [],
+      products: [],
+      targets: [],
+      indications: [],
+      cardMap: {},
+      masterRows: [],
+      todosOpen: [],
+      todosDone: [],
+      overview: null
+    }
+  };
+
+  function esc(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function utf8ToBase64(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+
+  let toastTimer = null;
+  function showToast(msg, type = 'success') {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.className = `toast show ${type}`;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.className = 'toast'; }, 2800);
+  }
+
+  function setSyncState(isSyncing, label) {
+    const pill = document.getElementById('syncPill');
+    const txt = document.getElementById('syncPillText');
+    pill.className = isSyncing ? 'sync-pill syncing' : 'sync-pill';
+    txt.textContent = label || (isSyncing ? '正在同步...' : '云端实时同步');
+  }
+
+  // ---------- Cloud API (direct private access) ----------
+  function authHeaders(extra = {}) {
+    return Object.assign({
+      'Authorization': `Bearer ${state.token}`,
+      'Accept': 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28'
+    }, extra);
+  }
+
+  async function fetchBranchTree() {
+    const brRes = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/branches/${BRANCH}`, {
+      headers: authHeaders(),
+      cache: 'no-store'
+    });
+    if (brRes.status === 401 || brRes.status === 403) {
+      throw new Error('AUTH_FAILED');
+    }
+    if (!brRes.ok) {
+      throw new Error('LOAD_FAILED');
+    }
+    const br = await brRes.json();
+    const treeSha = br.commit.commit.tree.sha;
+    const treeRes = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/git/trees/${treeSha}?recursive=1`, {
+      headers: authHeaders(),
+      cache: 'no-store'
+    });
+    if (!treeRes.ok) throw new Error('LOAD_FAILED');
+    const treeData = await treeRes.json();
+    return treeData.tree || [];
+  }
+
+  async function fetchBlobText(sha) {
+    const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/git/blobs/${sha}`, {
+      headers: authHeaders({ 'Accept': 'application/vnd.github.raw+json' }),
+      cache: 'no-store'
+    });
+    if (!res.ok) throw new Error('BLOB_FAILED');
+    return await res.text();
+  }
+
+  async function fetchInBatches(items, worker, batchSize = 10) {
+    for (let i = 0; i < items.length; i += batchSize) {
+      await Promise.all(items.slice(i, i + batchSize).map(worker));
+    }
+  }
+
+  async function loadAllFromCloud() {
+    setSyncState(true, '正在载入最新笔记...');
+    const entries = await fetchBranchTree();
+
+    const targetsToLoad = [];
+    const nextRaw = {
+      overview: '',
+      todosMd: '',
+      cards: { clients: {}, products: {}, targets: {}, indications: {} }
+    };
+    let foundTodosSha = null;
+
+    entries.forEach(item => {
+      if (item.type !== 'blob' || !item.path.endsWith('.md')) return;
+      const p = item.path;
+      if (p === 'docs/overview.md') {
+        targetsToLoad.push({ sha: item.sha, assign: (txt) => { nextRaw.overview = txt; } });
+      } else if (p === '00_知识库/02_全局待办.md') {
+        foundTodosSha = item.sha;
+        targetsToLoad.push({ sha: item.sha, assign: (txt) => { nextRaw.todosMd = txt; } });
+      } else if (p.startsWith('00_知识库/20_客户卡/')) {
+        const fn = p.split('/').pop();
+        targetsToLoad.push({ sha: item.sha, assign: (txt) => { nextRaw.cards.clients[fn] = txt; } });
+      } else if (p.startsWith('00_知识库/10_产品卡/')) {
+        const fn = p.split('/').pop();
+        targetsToLoad.push({ sha: item.sha, assign: (txt) => { nextRaw.cards.products[fn] = txt; } });
+      } else if (p.startsWith('00_知识库/30_靶点卡/')) {
+        const fn = p.split('/').pop();
+        targetsToLoad.push({ sha: item.sha, assign: (txt) => { nextRaw.cards.targets[fn] = txt; } });
+      } else if (p.startsWith('00_知识库/40_适应症卡/')) {
+        const fn = p.split('/').pop();
+        targetsToLoad.push({ sha: item.sha, assign: (txt) => { nextRaw.cards.indications[fn] = txt; } });
+      }
+    });
+
+    await fetchInBatches(targetsToLoad, async (t) => {
+      const txt = await fetchBlobText(t.sha);
+      t.assign(txt);
+    }, 10);
+
+    state.todosSha = foundTodosSha;
+    state.raw = nextRaw;
+    rebuildParsed();
+    render();
+    setSyncState(false, '云端实时同步');
+  }
+
+  async function saveTodosToCloudInternal() {
+    setSyncState(true, '正在保存...');
+    const md = serializeTodosMd();
+    const encodedPath = ['00_知识库', '02_全局待办.md'].map(encodeURIComponent).join('/');
+    const url = `https://api.github.com/repos/${OWNER}/${REPO}/contents/${encodedPath}`;
+
+    const attemptPut = async (sha) => {
+      const body = {
+        message: `更新全局待办（网页看板 ${TODAY_STR}）`,
+        content: utf8ToBase64(md),
+        branch: BRANCH
+      };
+      if (sha) body.sha = sha;
+      return await fetch(url, {
+        method: 'PUT',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(body)
+      });
+    };
+
+    let res = await attemptPut(state.todosSha);
+    if (res.status === 409) {
+      // Refresh latest SHA once and retry
+      const metaRes = await fetch(url, { headers: authHeaders(), cache: 'no-store' });
+      if (metaRes.ok) {
+        const meta = await metaRes.json();
+        state.todosSha = meta.sha;
+        res = await attemptPut(state.todosSha);
+      }
+    }
+
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.content && data.content.sha) {
+        state.todosSha = data.content.sha;
+      }
+      state.raw.todosMd = md;
+      setSyncState(false, '云端实时同步');
+      showToast('已实时同步到云端，其他设备打开就能看到');
+      return true;
+    }
+
+    setSyncState(false, '保存未完成');
+    if (res.status === 401 || res.status === 403) {
+      showToast('当前密码只有只读权限，无法保存修改，请换用可写密码', 'warn');
+    } else {
+      showToast('保存未成功，请点右上角「刷新」后重试', 'warn');
+    }
+    return false;
+  }
+
+  function saveTodosToCloud() {
+    state.saveQueue = state.saveQueue.then(() => saveTodosToCloudInternal()).catch(() => {});
+    return state.saveQueue;
+  }
+
+  // ---------- Markdown Parsers ----------
+  function normalizeNL(txt) {
+    return String(txt || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  }
+
+  function parseFrontmatter(text) {
+    const t = normalizeNL(text);
+    const m = t.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
+    if (!m) return { meta: {}, body: t };
+    const meta = {};
+    m[1].split('\n').forEach(line => {
+      const idx = line.indexOf(':');
+      if (idx > 0) meta[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
+    });
+    return { meta, body: m[2] };
+  }
+
+  function parseMdTable(text) {
+    const lines = normalizeNL(text).split('\n').map(l => l.trim()).filter(l => l.startsWith('|'));
+    if (lines.length < 2) return { headers: [], rows: [] };
+    const splitRow = (line) => line.replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
+    const headers = splitRow(lines[0]);
+    const rows = [];
+    for (let i = 2; i < lines.length; i++) {
+      const cols = splitRow(lines[i]);
+      if (cols.every(c => !c)) continue;
+      rows.push(cols);
+    }
+    return { headers, rows };
+  }
+
+  function parseCard(filename, rawText, category) {
+    const { meta, body } = parseFrontmatter(rawText);
+    const baseName = filename.replace(/\.md$/i, '');
+    const lines = body.split('\n');
+
+    let title = baseName;
+    const quoteLines = [];
+    const sections = [];
+    let curSection = null;
+    let seenFirstHeading = false;
+
+    for (const line of lines) {
+      if (!seenFirstHeading && /^#\s+/.test(line)) {
+        title = line.replace(/^#\s+/, '').trim();
+        seenFirstHeading = true;
+        continue;
+      }
+      if (/^##\s+/.test(line)) {
+        curSection = { title: line.replace(/^##\s+/, '').trim(), lines: [] };
+        sections.push(curSection);
+        continue;
+      }
+      if (!curSection) {
+        if (line.trim().startsWith('>')) quoteLines.push(line.trim().replace(/^>\s*/, ''));
+      } else {
+        curSection.lines.push(line);
+      }
+    }
+
+    const summaryBullets = [];
+    const fields = {};
+    quoteLines.forEach(ql => {
+      ql.split(/\s*[｜]\s*/).filter(Boolean).forEach(p => {
+        summaryBullets.push(p);
+        const m = p.match(/^([^：:]+)[：:]\s*(.*)$/);
+        if (m) fields[m[1].trim()] = m[2].trim();
+      });
+    });
+
+    const card = {
+      key: baseName,
+      filename,
+      category,
+      typeLabel: meta.type || ({ clients: '客户', products: '产品', targets: '靶点', indications: '适应症' }[category]),
+      displayName: baseName.replace(/^(客户|产品|靶点|适应症)-/, ''),
+      title,
+      updated: meta.updated || '',
+      summaryBullets,
+      fields,
+      sections: sections.map(s => ({ title: s.title, content: s.lines.join('\n').trim() })),
+      pipelines: [],
+      reminders: [],
+      waitingInfo: null
+    };
+
+    if (category === 'clients') {
+      const pipeSec = card.sections.find(s => s.title.includes('推进线'));
+      if (pipeSec) {
+        const tbl = parseMdTable(pipeSec.content);
+        card.pipelines = tbl.rows.map(cols => {
+          const lineName = cols[0] || '';
+          const asset = cols[1] || '';
+          const contact = cols[2] || '';
+          const status = cols[3] || '';
+          const waitFor = cols[4] || '';
+          const lastUs = cols[5] || '';
+          const lastThem = cols[6] || '';
+          const nextStep = cols[8] || '';
+
+          let waitDays = null;
+          let waitLevel = 'none';
+          let waitLabel = '不适用';
+          if (waitFor === '对方') {
+            const dUs = parseYMD(lastUs);
+            const dThem = parseYMD(lastThem);
+            let latest = null;
+            if (dUs && dThem) latest = dUs > dThem ? dUs : dThem;
+            else latest = dUs || dThem;
+            if (latest) {
+              waitDays = daysBetween(latest, TODAY);
+              if (waitDays >= 10) { waitLevel = 'danger'; waitLabel = `${waitDays} 天未回`; }
+              else if (waitDays >= 5) { waitLevel = 'warn'; waitLabel = `${waitDays} 天未回`; }
+              else { waitLevel = 'normal'; waitLabel = waitDays === 0 ? '今日互动' : `${waitDays} 天`; }
+            } else {
+              waitLevel = 'unknown'; waitLabel = '待补';
+            }
+          } else if (waitFor === '我方') {
+            waitLevel = 'us'; waitLabel = '待我方';
+          } else {
+            waitLevel = 'na'; waitLabel = '不适用';
+          }
+
+          return {
+            client: card.displayName,
+            clientKey: card.key,
+            stage: card.fields['阶段'] || '',
+            owner: card.fields['负责人'] || '',
+            lineName, asset, contact, status, waitFor, lastUs, lastThem, nextStep,
+            waitDays, waitLevel, waitLabel
+          };
+        });
+      }
+
+      const remSec = card.sections.find(s => s.title.includes('提醒日历'));
+      if (remSec) {
+        const tbl = parseMdTable(remSec.content);
+        card.reminders = tbl.rows.map(cols => {
+          const date = (cols[0] || '').trim();
+          const text = (cols[1] || '').trim();
+          const d = parseYMD(date);
+          const isDue = d ? formatDateYMD(d) <= TODAY_STR : false;
+          const isOverdue = d ? formatDateYMD(d) < TODAY_STR : false;
+          return { date, text, isDue, isOverdue };
+        }).filter(r => r.text);
+      }
+
+      const usCount = card.pipelines.filter(p => p.waitFor === '我方').length;
+      const themPipes = card.pipelines.filter(p => p.waitFor === '对方');
+      const maxWait = themPipes.reduce((mx, p) => (p.waitDays != null && p.waitDays > mx ? p.waitDays : mx), -1);
+      let themLevel = 'none';
+      let themText = '';
+      if (themPipes.length > 0) {
+        if (maxWait >= 10) { themLevel = 'danger'; themText = `${themPipes.length} 条线 · ${maxWait} 天未回`; }
+        else if (maxWait >= 5) { themLevel = 'warn'; themText = `${themPipes.length} 条线 · ${maxWait} 天未回`; }
+        else { themLevel = 'normal'; themText = `${themPipes.length} 条线 · 待对方回复`; }
+      }
+      card.waitingInfo = { usCount, themCount: themPipes.length, maxWait, themLevel, themText };
+    }
+
+    return card;
+  }
+
+  function parseTodosMd(rawText) {
+    const t = normalizeNL(rawText);
+    const openMatch = t.match(/##\s*未完成待办([\s\S]*?)(?=\n##\s*已完成记录|$)/);
+    const doneMatch = t.match(/##\s*已完成记录([\s\S]*)$/);
+
+    const mapRows = (block, isDone) => {
+      if (!block) return [];
+      const tbl = parseMdTable(block);
+      return tbl.rows.map(cols => ({
+        done: isDone || (cols[0] || '').includes('x') || (cols[0] || '').includes('X'),
+        category: cols[1] || '我方待推进',
+        dueDate: cols[2] || '',
+        owner: cols[3] || '全局',
+        source: cols[4] || '客户卡',
+        text: cols[5] || '',
+        feedback: cols[6] || '',
+        updated: cols[7] || TODAY_STR
+      })).filter(r => r.text);
+    };
+
+    return {
+      open: mapRows(openMatch ? openMatch[1] : '', false),
+      done: mapRows(doneMatch ? doneMatch[1] : '', true)
+    };
+  }
+
+  function serializeTodosMd() {
+    const cleanCell = (v) => String(v == null ? '' : v).replace(/\r?\n/g, ' ').replace(/\|/g, '／').trim();
+    const lines = [
+      '# 全局待办清单',
+      '',
+      `> 更新日期：${TODAY_STR} ｜ 定位：跨客户、跨来源的统一待办 Checking List（与网页看板实时双向同步）`,
+      '> 来源覆盖：客户卡（现在要做什么 / 提醒日历 / 推进线）、会议纪要、邮件扫描、手工新增 / 旧工作清单并入。',
+      '> 维护规则：在网页看板中勾选完成、填写进展反馈或新增事项后会自动保存回本文件，请勿删改表头列名。',
+      '',
+      '## 未完成待办',
+      '',
+      '| 状态 | 分类 | 日期节点 | 归属 | 来源 | 待办事项 | 进展与反馈 | 更新日期 |',
+      '|---|---|---|---|---|---|---|---|'
+    ];
+    state.parsed.todosOpen.forEach(item => {
+      lines.push(`| [ ] | ${cleanCell(item.category)} | ${cleanCell(item.dueDate)} | ${cleanCell(item.owner)} | ${cleanCell(item.source)} | ${cleanCell(item.text)} | ${cleanCell(item.feedback)} | ${cleanCell(item.updated || TODAY_STR)} |`);
+    });
+    lines.push('', '## 已完成记录', '', '| 状态 | 分类 | 日期节点 | 归属 | 来源 | 待办事项 | 进展与反馈 | 完成日期 |', '|---|---|---|---|---|---|---|---|');
+    state.parsed.todosDone.forEach(item => {
+      lines.push(`| [x] | ${cleanCell(item.category)} | ${cleanCell(item.dueDate)} | ${cleanCell(item.owner)} | ${cleanCell(item.source)} | ${cleanCell(item.text)} | ${cleanCell(item.feedback)} | ${cleanCell(item.updated || TODAY_STR)} |`);
+    });
+    return lines.join('\n') + '\n';
+  }
+
+  function parseOverview(rawText) {
+    const t = normalizeNL(rawText);
+    const updMatch = t.match(/更新日期[：:]\s*([^\s｜|]+)/);
+    const updated = updMatch ? updMatch[1] : '';
+
+    const focusSec = t.match(/###\s*当前近期焦点[^\n]*\n([\s\S]*?)(?=\n---|\n## )/);
+    const focusBullets = [];
+    if (focusSec) {
+      focusSec[1].split('\n').forEach(l => {
+        if (/^\s*-\s+/.test(l)) focusBullets.push({ indent: l.startsWith('  '), text: l.replace(/^\s*-\s+/, '').trim() });
+      });
+    }
+
+    const stageSec = t.match(/###\s*整体路线[^\n]*\n([\s\S]*?)(?=\n### )/);
+    const stages = [];
+    if (stageSec) {
+      const tbl = parseMdTable(stageSec[1]);
+      tbl.rows.forEach((cols, idx) => {
+        const statusText = cols[3] || '';
+        const pctMatch = statusText.match(/(\d+)\s*%/);
+        const pct = pctMatch ? Number(pctMatch[1]) : (statusText.includes('推进中') ? 55 : 30);
+        stages.push({
+          idx: idx + 1,
+          name: (cols[0] || '').replace(/\*\*/g, ''),
+          theme: cols[1] || '',
+          goal: cols[2] || '',
+          status: statusText,
+          pct
+        });
+      });
+    }
+
+    const extractChecks = (heading) => {
+      const re = new RegExp(`###\\s*${heading}[^\\n]*\\n([\\s\\S]*?)(?=\\n### |\\n---|\n## |$)`);
+      const m = t.match(re);
+      if (!m) return [];
+      return m[1].split('\n')
+        .map(l => l.trim())
+        .filter(l => /^-\s*\[[ xX]\]/.test(l))
+        .map(l => ({
+          done: /^-\s*\[[xX]\]/.test(l),
+          text: l.replace(/^-\s*\[[ xX]\]\s*/, '').trim()
+        }));
+    };
+
+    const doneItems = extractChecks('已完成');
+    const doingItems = extractChecks('进行中');
+    const todoItems = extractChecks('待推进');
+
+    const inboxSec = t.match(/###\s*槽点与想法收集箱[^\n]*\n([\s\S]*)$/);
+    const inboxItems = [];
+    if (inboxSec) {
+      inboxSec[1].split('\n').forEach(l => {
+        if (/^\s*-\s+/.test(l)) inboxItems.push(l.replace(/^\s*-\s+/, '').trim());
+      });
+    }
+
+    return { updated, focusBullets, stages, doneItems, doingItems, todoItems, inboxItems };
+  }
+
+  function rebuildParsed() {
+    const clients = Object.entries(state.raw.cards.clients || {})
+      .map(([fn, txt]) => parseCard(fn, txt, 'clients'))
+      .sort((a, b) => a.displayName.localeCompare(b.displayName, 'en'));
+    const products = Object.entries(state.raw.cards.products || {})
+      .map(([fn, txt]) => parseCard(fn, txt, 'products'))
+      .sort((a, b) => a.displayName.localeCompare(b.displayName, 'en'));
+    const targets = Object.entries(state.raw.cards.targets || {})
+      .map(([fn, txt]) => parseCard(fn, txt, 'targets'))
+      .sort((a, b) => a.displayName.localeCompare(b.displayName, 'en'));
+    const indications = Object.entries(state.raw.cards.indications || {})
+      .map(([fn, txt]) => parseCard(fn, txt, 'indications'))
+      .sort((a, b) => a.displayName.localeCompare(b.displayName, 'en'));
+
+    const cardMap = {};
+    [...clients, ...products, ...targets, ...indications].forEach(c => { cardMap[c.key] = c; });
+
+    const masterRows = [];
+    clients.forEach(c => c.pipelines.forEach(p => masterRows.push(p)));
+
+    const todoParsed = parseTodosMd(state.raw.todosMd || '');
+    state.parsed = {
+      clients, products, targets, indications, cardMap, masterRows,
+      todosOpen: todoParsed.open,
+      todosDone: todoParsed.done,
+      overview: parseOverview(state.raw.overview || '')
+    };
+
+    const navBadge = document.getElementById('navTodoCount');
+    navBadge.textContent = state.parsed.todosOpen.length;
+    const dueCount = state.parsed.todosOpen.filter(t => t.dueDate && t.dueDate <= TODAY_STR).length;
+    navBadge.className = dueCount > 0 ? 'nav-badge alert' : 'nav-badge';
+  }
+
+  // ---------- Reminder Sync Helper ----------
+  function normKey(str) {
+    return String(str || '').toLowerCase().replace(/[\s，。、：:；;（）()\[\]【】\-—–/]+/g, '');
+  }
+  function isReminderCheckedOff(clientName, reminderText) {
+    const nRem = normKey(reminderText);
+    return state.parsed.todosDone.some(item => {
+      if (item.owner !== clientName) return false;
+      const nItem = normKey(item.text);
+      return nItem.includes(nRem.slice(0, 12)) || nRem.includes(nItem.slice(0, 12));
+    });
+  }
+  function getActiveReminders(client) {
+    return (client.reminders || []).filter(r => r.isDue && !isReminderCheckedOff(client.displayName, r.text));
+  }
+
+  // ---------- Inline Markdown Renderer ----------
+  function renderInline(text) {
+    let html = esc(text);
+    html = html.replace(/\[\[([^\]]+)\]\]/g, (_, name) => {
+      const clean = name.trim();
+      if (state.parsed.cardMap[clean]) {
+        return `<button type="button" class="link-pill" data-open-card="${esc(clean)}">${esc(clean.replace(/^(客户|产品|靶点|适应症)-/, ''))}</button>`;
+      }
+      return `<span class="badge badge-gray">${esc(clean)}</span>`;
+    });
+    html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, url) => {
+      if (/^https?:\/\//i.test(url)) {
+        return `<a href="${esc(url)}" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:underline;">${label}</a>`;
+      }
+      return `<span style="color:var(--accent);font-weight:500;">${label}</span>`;
+    });
+    html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+    return html;
+  }
+
+  function renderSectionMarkdown(md, contextCard, sectionTitle) {
+    const lines = normalizeNL(md).split('\n');
+    let html = '';
+    let i = 0;
+
+    while (i < lines.length) {
+      const line = lines[i].trim();
+      if (!line) { i++; continue; }
+
+      if (line.startsWith('|')) {
+        const tblLines = [];
+        while (i < lines.length && lines[i].trim().startsWith('|')) {
+          tblLines.push(lines[i].trim());
+          i++;
+        }
+        const tbl = parseMdTable(tblLines.join('\n'));
+        if (tbl.headers.length > 0) {
+          const isPipeline = sectionTitle.includes('推进线');
+          const isReminder = sectionTitle.includes('提醒日历');
+          html += '<div style="overflow-x:auto;"><table><thead><tr>';
+          if (isReminder) html += '<th style="width:44px;text-align:center;">完成</th>';
+          tbl.headers.forEach(h => { html += `<th>${esc(h)}</th>`; });
+          html += '</tr></thead><tbody>';
+          tbl.rows.forEach((cols, rIdx) => {
+            if (isReminder && contextCard) {
+              const date = cols[0] || '';
+              const txt = cols[1] || '';
+              const checked = isReminderCheckedOff(contextCard.displayName, txt);
+              html += `<tr style="${checked ? 'opacity:0.55;text-decoration:line-through;' : ''}">`;
+              html += `<td style="text-align:center;"><input type="checkbox" class="todo-check" data-card-rem-client="${esc(contextCard.displayName)}" data-card-rem-date="${esc(date)}" data-card-rem-text="${esc(txt)}" ${checked ? 'checked' : ''}></td>`;
+              cols.forEach(c => { html += `<td>${renderInline(c)}</td>`; });
+              html += '</tr>';
+            } else if (isPipeline && contextCard && contextCard.pipelines[rIdx]) {
+              const p = contextCard.pipelines[rIdx];
+              html += '<tr>';
+              cols.forEach((c, cIdx) => {
+                if (cIdx === 7) {
+                  const bClass = p.waitLevel === 'danger' ? 'badge-red' : p.waitLevel === 'warn' ? 'badge-amber' : p.waitLevel === 'us' ? 'badge-blue' : 'badge-gray';
+                  html += `<td><span class="badge ${bClass}">${esc(p.waitLabel)}</span></td>`;
+                } else {
+                  html += `<td>${renderInline(c)}</td>`;
+                }
+              });
+              html += '</tr>';
+            } else {
+              html += '<tr>';
+              cols.forEach(c => { html += `<td>${renderInline(c)}</td>`; });
+              html += '</tr>';
+            }
+          });
+          html += '</tbody></table></div>';
+        }
+        continue;
+      }
+
+      if (/^###\s+/.test(line)) { html += `<h3>${renderInline(line.replace(/^###\s+/, ''))}</h3>`; i++; continue; }
+      if (line.startsWith('>')) {
+        const qLines = [];
+        while (i < lines.length && lines[i].trim().startsWith('>')) { qLines.push(lines[i].trim().replace(/^>\s*/, '')); i++; }
+        html += `<blockquote>${qLines.map(renderInline).join('<br>')}</blockquote>`;
+        continue;
+      }
+      if (/^[-*]\s+/.test(line)) {
+        html += '<ul>';
+        while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
+          html += `<li>${renderInline(lines[i].replace(/^\s*[-*]\s+/, '').trim())}</li>`;
+          i++;
+        }
+        html += '</ul>';
+        continue;
+      }
+      html += `<p>${renderInline(line)}</p>`;
+      i++;
+    }
+    return html || '<div class="empty-state">暂无内容</div>';
+  }
+
+  // ---------- Sync New Todos from Customer Cards ----------
+  async function syncFromCustomerCards() {
+    const existingKeys = new Set(
+      [...state.parsed.todosOpen, ...state.parsed.todosDone].map(t => `${t.owner}::${normKey(t.text).slice(0, 18)}`)
+    );
+    const hasSimilar = (owner, text) => {
+      const nk = normKey(text);
+      if (!nk) return true;
+      if (existingKeys.has(`${owner}::${nk.slice(0, 18)}`)) return true;
+      return [...state.parsed.todosOpen, ...state.parsed.todosDone].some(item => {
+        if (item.owner !== owner) return false;
+        const ik = normKey(item.text);
+        const minLen = Math.min(nk.length, ik.length, 14);
+        return minLen >= 6 && (ik.includes(nk.slice(0, minLen)) || nk.includes(ik.slice(0, minLen)));
+      });
+    };
+
+    const added = [];
+    state.parsed.clients.forEach(c => {
+      (c.reminders || []).forEach(r => {
+        if (!hasSimilar(c.displayName, r.text)) {
+          added.push({ done: false, category: '近期节点', dueDate: r.date, owner: c.displayName, source: '提醒日历', text: r.text, feedback: '', updated: TODAY_STR });
+          existingKeys.add(`${c.displayName}::${normKey(r.text).slice(0, 18)}`);
+        }
+      });
+
+      const nowSec = c.sections.find(s => s.title.includes('现在要做什么'));
+      if (nowSec) {
+        nowSec.content.split('\n').forEach(line => {
+          if (!/^\s*-\s+/.test(line)) return;
+          const clean = line.replace(/^\s*-\s+/, '').trim();
+          if (!clean || /先\s*hold|无日期.*往后排|无新增/i.test(clean)) return;
+          if (!hasSimilar(c.displayName, clean)) {
+            const dMatch = clean.match(/(\d{4}-\d{2}-\d{2})/);
+            const isWaiting = /^等/.test(clean) || /等.*反馈|等.*数据|等.*PK/i.test(clean);
+            added.push({
+              done: false,
+              category: dMatch ? '近期节点' : (isWaiting ? '等对方或数据' : '我方待推进'),
+              dueDate: dMatch ? dMatch[1] : '',
+              owner: c.displayName,
+              source: '客户卡',
+              text: clean,
+              feedback: '',
+              updated: TODAY_STR
+            });
+            existingKeys.add(`${c.displayName}::${normKey(clean).slice(0, 18)}`);
+          }
+        });
+      }
+
+      (c.pipelines || []).forEach(p => {
+        if (p.waitFor === '对方' && p.waitDays != null && p.waitDays >= 5) {
+          const txt = `跟进 ${p.lineName}：${p.nextStep || '等对方反馈'}（${p.lastUs || p.lastThem} 发出，已等 ${p.waitDays} 天）`;
+          if (!hasSimilar(c.displayName, p.lineName) && !hasSimilar(c.displayName, p.nextStep)) {
+            added.push({ done: false, category: '等对方或数据', dueDate: '', owner: c.displayName, source: '推进线', text: txt, feedback: '', updated: TODAY_STR });
+          }
+        }
+      });
+    });
+
+    if (added.length === 0) {
+      showToast('已核对全部客户卡，待办已是最新');
+      return;
+    }
+    state.parsed.todosOpen = [...added, ...state.parsed.todosOpen];
+    render();
+    await saveTodosToCloud();
+    showToast(`已从客户卡新增 ${added.length} 条待办并同步`);
+  }
+
+  // ---------- Views ----------
+  function matchesSearch(str) {
+    if (!state.search) return true;
+    return String(str || '').toLowerCase().includes(state.search.toLowerCase());
+  }
+
+  function renderKB() {
+    const { clients, products, targets, indications, masterRows, todosOpen } = state.parsed;
+    const overdueLines = masterRows.filter(r => r.waitLevel === 'danger' || r.waitLevel === 'warn');
+    const redLines = masterRows.filter(r => r.waitLevel === 'danger');
+    const usLines = masterRows.filter(r => r.waitFor === '我方');
+    const dueTodos = todosOpen.filter(t => t.dueDate && t.dueDate <= TODAY_STR);
+
+    let html = `
+      <div class="kpi-grid">
+        <div class="kpi-card" data-kpi="clients">
+          <div class="kpi-label">活跃客户</div>
+          <div class="kpi-value accent">${clients.length}</div>
+          <div class="kpi-sub">按首字母 A 至 Z 排列</div>
+        </div>
+        <div class="kpi-card" data-kpi="master">
+          <div class="kpi-label">项目推进线</div>
+          <div class="kpi-value">${masterRows.length}</div>
+          <div class="kpi-sub">1 条推进线对应 1 行</div>
+        </div>
+        <div class="kpi-card" data-kpi="overdue">
+          <div class="kpi-label">等对方超时（5 天以上）</div>
+          <div class="kpi-value ${redLines.length ? 'danger' : 'warn'}">${overdueLines.length}</div>
+          <div class="kpi-sub">其中 10 天以上红标 ${redLines.length} 条</div>
+        </div>
+        <div class="kpi-card" data-kpi="us">
+          <div class="kpi-label">待我方推进</div>
+          <div class="kpi-value blue">${usLines.length}</div>
+          <div class="kpi-sub">需我方发材料或跟进</div>
+        </div>
+        <div class="kpi-card" data-kpi="todos">
+          <div class="kpi-label">全局待办</div>
+          <div class="kpi-value ${dueTodos.length ? 'danger' : 'accent'}">${todosOpen.length}</div>
+          <div class="kpi-sub">${dueTodos.length ? `今日及逾期提醒 ${dueTodos.length} 条` : '全部节点可控'}</div>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="pill-group">
+          <button class="pill ${state.kbSubTab === 'clients' ? 'active' : ''}" data-kb-sub="clients">客户看板 <span class="cnt">${clients.length}</span></button>
+          <button class="pill ${state.kbSubTab === 'master' ? 'active' : ''}" data-kb-sub="master">项目主表 <span class="cnt">${masterRows.length}</span></button>
+          <button class="pill ${state.kbSubTab === 'products' ? 'active' : ''}" data-kb-sub="products">产品卡 <span class="cnt">${products.length}</span></button>
+          <button class="pill ${state.kbSubTab === 'targets' ? 'active' : ''}" data-kb-sub="targets">靶点卡 <span class="cnt">${targets.length}</span></button>
+          <button class="pill ${state.kbSubTab === 'indications' ? 'active' : ''}" data-kb-sub="indications">适应症卡 <span class="cnt">${indications.length}</span></button>
+        </div>
+        ${renderKBRightFilters()}
+      </div>
+    `;
+
+    if (state.kbSubTab === 'clients') html += renderClientsGrid();
+    else if (state.kbSubTab === 'master') html += renderMasterTable();
+    else if (state.kbSubTab === 'products') html += renderSimpleCardGrid(products, '产品');
+    else if (state.kbSubTab === 'targets') html += renderSimpleCardGrid(targets, '靶点');
+    else if (state.kbSubTab === 'indications') html += renderSimpleCardGrid(indications, '适应症');
+    return html;
+  }
+
+  function renderKBRightFilters() {
+    if (state.kbSubTab === 'clients') {
+      const f = state.clientFilter;
+      return `
+        <div class="pill-group">
+          <button class="pill ${f === 'all' ? 'active' : ''}" data-client-filter="all">全部</button>
+          <button class="pill ${f === 'overdue' ? 'active' : ''}" data-client-filter="overdue">等对方超时</button>
+          <button class="pill ${f === 'due' ? 'active' : ''}" data-client-filter="due">今日提醒</button>
+          <button class="pill ${f === 'us' ? 'active' : ''}" data-client-filter="us">待我方</button>
+        </div>
+      `;
+    }
+    if (state.kbSubTab === 'master') {
+      const f = state.masterFilter;
+      const clientOpts = state.parsed.clients.map(c => `<option value="${esc(c.displayName)}" ${state.masterClient === c.displayName ? 'selected' : ''}>${esc(c.displayName)}</option>`).join('');
+      return `
+        <div class="pill-group">
+          <button class="pill ${f === 'all' ? 'active' : ''}" data-master-filter="all">全部</button>
+          <button class="pill ${f === 'overdue' ? 'active' : ''}" data-master-filter="overdue">超时 ≥5 天</button>
+          <button class="pill ${f === 'them' ? 'active' : ''}" data-master-filter="them">等对方</button>
+          <button class="pill ${f === 'us' ? 'active' : ''}" data-master-filter="us">待我方</button>
+          <button class="pill ${f === 'na' ? 'active' : ''}" data-master-filter="na">不适用</button>
+          <select class="select-clean" id="masterClientSelect">
+            <option value="all">全部客户</option>
+            ${clientOpts}
+          </select>
+        </div>
+      `;
+    }
+    return '';
+  }
+
+  function renderClientsGrid() {
+    const list = state.parsed.clients.filter(c => {
+      const activeRems = getActiveReminders(c);
+      if (state.clientFilter === 'overdue' && !(c.waitingInfo.themLevel === 'danger' || c.waitingInfo.themLevel === 'warn')) return false;
+      if (state.clientFilter === 'due' && activeRems.length === 0) return false;
+      if (state.clientFilter === 'us' && c.waitingInfo.usCount === 0) return false;
+      if (state.search) {
+        const hay = [c.displayName, c.fields['一句话'], c.fields['阶段'], c.fields['下一步'], c.fields['对接人'], c.fields['负责人'], ...c.pipelines.map(p => p.lineName + ' ' + p.asset + ' ' + p.contact)].join(' ');
+        if (!matchesSearch(hay)) return false;
+      }
+      return true;
+    });
+
+    if (!list.length) return '<div class="empty-state">没有符合条件的客户卡片</div>';
+
+    return `<div class="card-grid">${list.map(c => {
+      const wi = c.waitingInfo;
+      const activeRems = getActiveReminders(c);
+      const openTodoCnt = state.parsed.todosOpen.filter(t => t.owner === c.displayName).length;
+      const cardClass = wi.themLevel === 'danger' || activeRems.some(r => r.isOverdue) ? 'has-danger' : (wi.themLevel === 'warn' || activeRems.length ? 'has-warn' : '');
+
+      let badges = '';
+      if (wi.themText) {
+        const bCls = wi.themLevel === 'danger' ? 'badge-red' : wi.themLevel === 'warn' ? 'badge-amber' : 'badge-gray';
+        badges += `<span class="badge ${bCls}">${esc(wi.themText)}</span>`;
+      }
+      if (wi.usCount > 0) badges += `<span class="badge badge-blue">待我方 ${wi.usCount} 条</span>`;
+      if (c.fields['阶段']) badges += `<span class="badge badge-accent">${esc(c.fields['阶段'])}</span>`;
+
+      const remHtml = activeRems.map(r => `
+        <div class="card-reminder ${r.isOverdue ? 'overdue' : ''}">
+          ${r.isOverdue ? '已逾期提醒' : '今日提醒'}（${esc(r.date)}）：${esc(r.text)}
+        </div>
+      `).join('');
+
+      return `
+        <article class="entity-card ${cardClass}" data-open-card="${esc(c.key)}">
+          <div class="card-head">
+            <div>
+              <div class="card-title">${esc(c.displayName)}</div>
+              <div class="card-meta">负责人：${esc(c.fields['负责人'] || '待补')} · ${c.pipelines.length} 条推进线</div>
+            </div>
+          </div>
+          <div class="card-badges">${badges}</div>
+          ${remHtml}
+          <div class="card-summary">${esc(c.fields['一句话'] || '')}</div>
+          ${c.fields['下一步'] ? `<div class="card-next"><strong>下一步：</strong>${esc(c.fields['下一步'])}</div>` : ''}
+          <div class="card-footer">
+            <span>更新：${esc(c.updated || '近期')}</span>
+            <span>待办 ${openTodoCnt} 条 · 点击看详情 →</span>
+          </div>
+        </article>
+      `;
+    }).join('')}</div>`;
+  }
+
+  function renderMasterTable() {
+    const rows = state.parsed.masterRows.filter(r => {
+      if (state.masterClient !== 'all' && r.client !== state.masterClient) return false;
+      if (state.masterFilter === 'overdue' && !(r.waitLevel === 'danger' || r.waitLevel === 'warn')) return false;
+      if (state.masterFilter === 'them' && r.waitFor !== '对方') return false;
+      if (state.masterFilter === 'us' && r.waitFor !== '我方') return false;
+      if (state.masterFilter === 'na' && r.waitFor !== '不适用') return false;
+      if (state.search) {
+        const hay = [r.client, r.lineName, r.asset, r.contact, r.status, r.nextStep, r.owner].join(' ');
+        if (!matchesSearch(hay)) return false;
+      }
+      return true;
+    });
+
+    if (!rows.length) return '<div class="empty-state">没有符合条件的推进线</div>';
+
+    return `
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>客户</th>
+              <th>推进线 / 资产</th>
+              <th>等待状态</th>
+              <th>最新状态</th>
+              <th>下一步</th>
+              <th>对接人 / 负责人</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map(r => {
+              const bClass = r.waitLevel === 'danger' ? 'badge-red' : r.waitLevel === 'warn' ? 'badge-amber' : r.waitLevel === 'us' ? 'badge-blue' : 'badge-gray';
+              const dateHint = r.waitFor === '对方' && (r.lastThem || r.lastUs) ? `<div style="font-size:11px;color:var(--text-muted);margin-top:4px;">最近：${esc(r.lastThem && r.lastThem !== '待补' && (!r.lastUs || r.lastThem > r.lastUs) ? r.lastThem : r.lastUs)}</div>` : '';
+              return `
+                <tr>
+                  <td style="white-space:nowrap;">
+                    <button class="link-pill" data-open-card="${esc(r.clientKey)}">${esc(r.client)}</button>
+                    <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">${esc(r.stage)}</div>
+                  </td>
+                  <td style="min-width:190px;">
+                    <div style="font-weight:600;margin-bottom:4px;">${esc(r.lineName)}</div>
+                    <div style="font-size:12px;">${renderInline(r.asset)}</div>
+                  </td>
+                  <td style="white-space:nowrap;">
+                    <span class="badge ${bClass}">${esc(r.waitLabel)}</span>
+                    ${dateHint}
+                  </td>
+                  <td style="min-width:220px;color:var(--text-secondary);">${esc(r.status)}</td>
+                  <td style="min-width:190px;font-weight:500;">${esc(r.nextStep)}</td>
+                  <td style="min-width:150px;font-size:12px;color:var(--text-secondary);">
+                    <div>${esc(r.contact)}</div>
+                    <div style="color:var(--text-muted);margin-top:4px;">我方：${esc(r.owner)}</div>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function renderSimpleCardGrid(cards, label) {
+    const list = cards.filter(c => {
+      if (!state.search) return true;
+      const hay = [c.displayName, ...c.summaryBullets, ...c.sections.map(s => s.content)].join(' ');
+      return matchesSearch(hay);
+    });
+    if (!list.length) return `<div class="empty-state">没有匹配的${label}卡</div>`;
+    return `<div class="card-grid">${list.map(c => {
+      const clientSec = c.sections.find(s => s.title.includes('推进中的客户') || s.title.includes('我方资产'));
+      const linkedMatches = clientSec ? (clientSec.content.match(/\[\[([^\]]+)\]\]/g) || []) : [];
+      return `
+        <article class="entity-card" data-open-card="${esc(c.key)}">
+          <div class="card-head">
+            <div>
+              <div class="card-title">${esc(c.displayName)}</div>
+              <div class="card-meta">${esc(label)}卡 · 更新：${esc(c.updated || '近期')}</div>
+            </div>
+            <span class="badge badge-accent">${esc(label)}</span>
+          </div>
+          <div class="card-summary">${esc(c.fields['一句话'] || c.summaryBullets[0] || '')}</div>
+          ${linkedMatches.length ? `<div class="card-badges">${linkedMatches.slice(0, 5).map(m => `<span class="badge badge-gray">${esc(m.replace(/[\[\]]/g, '').replace(/^(客户|产品|靶点|适应症)-/, ''))}</span>`).join('')}${linkedMatches.length > 5 ? `<span class="badge badge-gray">+${linkedMatches.length - 5}</span>` : ''}</div>` : ''}
+          <div class="card-footer">
+            <span>${c.sections.length} 个主题页签</span>
+            <span>点击看详情 →</span>
+          </div>
+        </article>
+      `;
+    }).join('')}</div>`;
+  }
+
+  function renderTodos() {
+    const openList = state.parsed.todosOpen;
+    const doneList = state.parsed.todosDone;
+    const dueCount = openList.filter(t => t.dueDate && t.dueDate <= TODAY_STR).length;
+    const nearCount = openList.filter(t => t.category === '近期节点' || t.dueDate).length;
+    const usCount = openList.filter(t => t.category === '我方待推进').length;
+    const waitCount = openList.filter(t => t.category === '等对方或数据').length;
+    const manualCount = openList.filter(t => t.category === '手工与旧清单').length;
+
+    const ownerOptions = ['all', '全局', ...state.parsed.clients.map(c => c.displayName)];
+    const isDoneView = state.todoFilter === 'done';
+    const baseList = isDoneView ? doneList : openList;
+
+    const filtered = baseList
+      .map((item, origIdx) => ({ item, origIdx }))
+      .filter(({ item }) => {
+        if (!isDoneView) {
+          if (state.todoFilter === 'near' && !(item.category === '近期节点' || item.dueDate)) return false;
+          if (state.todoFilter === 'us' && item.category !== '我方待推进') return false;
+          if (state.todoFilter === 'wait' && item.category !== '等对方或数据') return false;
+          if (state.todoFilter === 'manual' && item.category !== '手工与旧清单') return false;
+        }
+        if (state.todoOwner !== 'all' && item.owner !== state.todoOwner) return false;
+        if (state.search) {
+          const hay = [item.owner, item.text, item.feedback, item.source, item.dueDate].join(' ');
+          if (!matchesSearch(hay)) return false;
+        }
+        return true;
+      });
+
+    if (!isDoneView) {
+      filtered.sort((a, b) => {
+        const da = a.item.dueDate || '9999-99-99';
+        const db = b.item.dueDate || '9999-99-99';
+        if (da !== db) return da.localeCompare(db);
+        return a.origIdx - b.origIdx;
+      });
+    }
+
+    const clientSelectOpts = ['全局', ...state.parsed.clients.map(c => c.displayName)]
+      .map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('');
+
+    return `
+      <div class="kpi-grid" style="grid-template-columns: repeat(4, minmax(0, 1fr));">
+        <div class="kpi-card" data-todo-jump="all_open">
+          <div class="kpi-label">待办总数</div>
+          <div class="kpi-value accent">${openList.length}</div>
+          <div class="kpi-sub">覆盖全部客户与全局事项</div>
+        </div>
+        <div class="kpi-card" data-todo-jump="near">
+          <div class="kpi-label">有日期节点 / 提醒</div>
+          <div class="kpi-value ${dueCount ? 'danger' : 'warn'}">${nearCount}</div>
+          <div class="kpi-sub">${dueCount ? `其中今日及逾期 ${dueCount} 条` : '近期节点一目了然'}</div>
+        </div>
+        <div class="kpi-card" data-todo-jump="us">
+          <div class="kpi-label">我方待推进</div>
+          <div class="kpi-value blue">${usCount}</div>
+          <div class="kpi-sub">发材料、排会、内部确认</div>
+        </div>
+        <div class="kpi-card" data-todo-jump="done">
+          <div class="kpi-label">已完成留档</div>
+          <div class="kpi-value" style="color:var(--green-text);">${doneList.length}</div>
+          <div class="kpi-sub">勾选记录与备注永久留存</div>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="pill-group">
+          <button class="pill ${state.todoFilter === 'all_open' ? 'active' : ''}" data-todo-filter="all_open">全部待办 <span class="cnt">${openList.length}</span></button>
+          <button class="pill ${state.todoFilter === 'near' ? 'active' : ''}" data-todo-filter="near">近期节点 <span class="cnt">${nearCount}</span></button>
+          <button class="pill ${state.todoFilter === 'us' ? 'active' : ''}" data-todo-filter="us">我方待推进 <span class="cnt">${usCount}</span></button>
+          <button class="pill ${state.todoFilter === 'wait' ? 'active' : ''}" data-todo-filter="wait">等对方或数据 <span class="cnt">${waitCount}</span></button>
+          <button class="pill ${state.todoFilter === 'manual' ? 'active' : ''}" data-todo-filter="manual">手工与旧清单 <span class="cnt">${manualCount}</span></button>
+          <button class="pill ${state.todoFilter === 'done' ? 'active' : ''}" data-todo-filter="done">已完成 <span class="cnt">${doneList.length}</span></button>
+        </div>
+
+        <div class="pill-group">
+          <select class="select-clean" id="todoOwnerSelect">
+            ${ownerOptions.map(o => `<option value="${esc(o)}" ${state.todoOwner === o ? 'selected' : ''}>${o === 'all' ? '全部归属' : esc(o)}</option>`).join('')}
+          </select>
+          <button class="btn-ghost" id="syncCardsBtn">从客户卡同步</button>
+          <button class="btn-ghost" id="openImportBtn">批量导入</button>
+          <button class="btn-primary" id="toggleAddTodoBtn">+ 新增待办</button>
+        </div>
+      </div>
+
+      <div class="todo-panel">
+        <div class="todo-add-bar ${state.showAddTodo ? 'open' : ''}" id="todoAddBar">
+          <div class="todo-form-row">
+            <select id="newTodoOwner" class="select-clean">${clientSelectOpts}</select>
+            <select id="newTodoCat" class="select-clean">
+              <option value="手工与旧清单">手工与旧清单</option>
+              <option value="我方待推进">我方待推进</option>
+              <option value="近期节点">近期节点</option>
+              <option value="等对方或数据">等对方或数据</option>
+            </select>
+            <input id="newTodoDate" type="date" class="input-clean" title="可选日期节点">
+            <input id="newTodoText" type="text" class="input-clean" style="flex:1;min-width:260px;" placeholder="输入待办事项内容，按回车保存...">
+          </div>
+          <div class="todo-form-row">
+            <input id="newTodoFeedback" type="text" class="input-clean" style="flex:1;" placeholder="可选：初始进展或备注">
+            <button class="btn-ghost" id="cancelAddTodoBtn">收起</button>
+            <button class="btn-primary" id="saveAddTodoBtn">加入并同步</button>
+          </div>
+        </div>
+
+        ${filtered.length === 0 ? `<div class="empty-state">${isDoneView ? '还没有已完成的待办记录' : '当前筛选下没有待办事项'}</div>` : filtered.map(({ item, origIdx }) => {
+          const listKey = isDoneView ? 'done' : 'open';
+          const isEditingFb = state.editingFeedbackList === listKey && state.editingFeedbackIdx === origIdx;
+          const clientCardKey = `客户-${item.owner}`;
+          const hasClientCard = !!state.parsed.cardMap[clientCardKey];
+
+          let dueBadge = '';
+          if (item.dueDate) {
+            const cls = !isDoneView && item.dueDate <= TODAY_STR ? 'badge-red' : 'badge-amber';
+            const prefix = !isDoneView && item.dueDate < TODAY_STR ? '已逾期 ' : (!isDoneView && item.dueDate === TODAY_STR ? '今日 ' : '节点 ');
+            dueBadge = `<span class="badge ${cls}">${prefix}${esc(item.dueDate)}</span>`;
+          }
+
+          const srcBadge = `<span class="badge badge-gray">${esc(item.source)}</span>`;
+          const ownerBadge = hasClientCard
+            ? `<button class="link-pill" data-open-card="${esc(clientCardKey)}">${esc(item.owner)}</button>`
+            : `<span class="badge badge-accent">${esc(item.owner)}</span>`;
+
+          return `
+            <div class="todo-item ${isDoneView ? 'done' : ''}">
+              <input type="checkbox" class="todo-check" data-todo-toggle="${listKey}:${origIdx}" ${isDoneView ? 'checked' : ''}>
+              <div class="todo-body">
+                <div class="todo-top">
+                  ${ownerBadge}
+                  ${dueBadge}
+                  ${srcBadge}
+                  <span style="font-size:11.5px;color:var(--text-muted);">${isDoneView ? `完成于 ${esc(item.updated)}` : ''}</span>
+                </div>
+                <div class="todo-text">${esc(item.text)}</div>
+                ${item.feedback ? `<div class="todo-feedback-box"><strong>进展反馈：</strong>${esc(item.feedback)}</div>` : ''}
+                ${isEditingFb ? `
+                  <div class="feedback-editor">
+                    <input type="text" class="input-clean" id="fbInput_${listKey}_${origIdx}" value="${esc(item.feedback)}" placeholder="写一条最新进展或备注（会自动记下日期并同步）...">
+                    <button class="btn-primary" style="padding:6px 12px;font-size:12.5px;" data-fb-save="${listKey}:${origIdx}">保存</button>
+                    <button class="btn-ghost" style="padding:6px 10px;font-size:12.5px;" data-fb-cancel="1">取消</button>
+                  </div>
+                ` : `
+                  <div class="todo-actions">
+                    <button class="text-action" data-fb-edit="${listKey}:${origIdx}">${item.feedback ? '更新反馈备注' : '+ 写反馈 / 进展'}</button>
+                    <button class="text-action danger" data-todo-del="${listKey}:${origIdx}">删除</button>
+                  </div>
+                `}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  function renderRoadmap() {
+    const ov = state.parsed.overview;
+    if (!ov) return '<div class="empty-state">暂未读取到项目总览内容</div>';
+
+    const matchItem = (txt) => !state.search || matchesSearch(txt);
+    const doing = ov.doingItems.filter(i => matchItem(i.text));
+    const todo = ov.todoItems.filter(i => matchItem(i.text));
+    const done = ov.doneItems.filter(i => matchItem(i.text));
+
+    return `
+      <div class="stage-grid">
+        ${ov.stages.map(s => `
+          <div class="stage-card">
+            <div class="stage-num">第 ${s.idx} 阶段</div>
+            <div class="stage-title">${esc(s.name.replace(/^第[一二三四]阶段[：:]\s*/, ''))}</div>
+            <div class="stage-desc">${esc(s.theme)}</div>
+            <div class="stage-goal">目标：${esc(s.goal)}</div>
+            <div class="stage-status">
+              <span>${esc(s.status)}</span>
+              <span>${s.pct}%</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" style="width:${s.pct}%;"></div></div>
+          </div>
+        `).join('')}
+      </div>
+
+      <div class="roadmap-columns">
+        <div>
+          <div class="section-card">
+            <h2>进行中 <span class="badge badge-accent">${doing.length} 项</span></h2>
+            <ul class="roadmap-list">
+              ${doing.length ? doing.map(i => `<li class="active-item"><span class="rm-icon doing">●</span><div>${renderInline(i.text)}</div></li>`).join('') : '<div class="empty-state" style="padding:18px;">暂无进行中项目</div>'}
+            </ul>
+          </div>
+
+          <div class="section-card">
+            <h2>待推进清单（按优先级） <span class="badge badge-gray">${todo.length} 项</span></h2>
+            <ul class="roadmap-list">
+              ${todo.map(i => `<li><span class="rm-icon todo">○</span><div>${renderInline(i.text)}</div></li>`).join('')}
+            </ul>
+          </div>
+
+          ${ov.focusBullets.length ? `
+            <div class="section-card">
+              <h2>当前业务近期焦点</h2>
+              <ul class="roadmap-list">
+                ${ov.focusBullets.map(b => `<li style="${b.indent ? 'margin-left:18px;background:#FAF9F5;' : ''}"><div>${renderInline(b.text)}</div></li>`).join('')}
+              </ul>
+            </div>
+          ` : ''}
+        </div>
+
+        <div>
+          <div class="section-card">
+            <h2>已完成里程碑 <span class="badge badge-green">${done.length} 项</span></h2>
+            <ul class="roadmap-list">
+              ${done.slice().reverse().map(i => `<li class="done-item"><span class="rm-icon done">✓</span><div>${renderInline(i.text)}</div></li>`).join('')}
+            </ul>
+          </div>
+
+          <div class="section-card">
+            <h2>长期常驻与槽点收集箱 <span class="badge badge-gray">每季度末集中复盘</span></h2>
+            <ul class="roadmap-list">
+              <li><div><strong>常驻 1：</strong>城堡看板与知识库维护优化</div></li>
+              <li><div><strong>常驻 2：</strong>如何与 AI 更好地协作（双电脑衔接、口径核查、落库节奏）</div></li>
+              ${ov.inboxItems.map(txt => `<li><div>${renderInline(txt)}</div></li>`).join('')}
+            </ul>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  // ---------- Card Detail Drawer ----------
+  function openCardDrawer(cardKey, pushHistory = true) {
+    const card = state.parsed.cardMap[cardKey];
+    if (!card) return;
+    if (pushHistory && state.drawerHistory[state.drawerHistory.length - 1] !== cardKey) {
+      state.drawerHistory.push(cardKey);
+    }
+    state.drawerActiveTabIdx = 0;
+    renderDrawerContent();
+    document.getElementById('cardOverlay').classList.add('open');
+  }
+
+  function renderDrawerContent() {
+    const cardKey = state.drawerHistory[state.drawerHistory.length - 1];
+    const card = state.parsed.cardMap[cardKey];
+    if (!card) return;
+
+    document.getElementById('drawerBackBtn').style.display = state.drawerHistory.length > 1 ? 'inline-flex' : 'none';
+    document.getElementById('drawerTypeBadge').textContent = card.typeLabel;
+    document.getElementById('drawerTitle').textContent = card.displayName;
+    document.getElementById('drawerMeta').textContent = `最近更新：${card.updated || '近期'} · 共 ${card.sections.length} 个主题页签`;
+
+    const sumEl = document.getElementById('drawerSummary');
+    if (card.summaryBullets.length) {
+      sumEl.style.display = 'block';
+      sumEl.innerHTML = `<ul>${card.summaryBullets.map(b => `<li>${renderInline(b)}</li>`).join('')}</ul>`;
+    } else {
+      sumEl.style.display = 'none';
+    }
+
+    document.getElementById('drawerTabs').innerHTML = card.sections.map((s, idx) => `
+      <button class="drawer-tab ${idx === state.drawerActiveTabIdx ? 'active' : ''}" data-drawer-tab="${idx}">${esc(s.title)}</button>
+    `).join('');
+
+    const activeSec = card.sections[state.drawerActiveTabIdx] || card.sections[0];
+    document.getElementById('drawerBody').innerHTML = activeSec
+      ? renderSectionMarkdown(activeSec.content, card, activeSec.title)
+      : '<div class="empty-state">暂无正文</div>';
+  }
+
+  function closeCardDrawer() {
+    document.getElementById('cardOverlay').classList.remove('open');
+    state.drawerHistory = [];
+  }
+
+  function render() {
+    document.querySelectorAll('.main-nav button').forEach(b => {
+      b.classList.toggle('active', b.dataset.tab === state.activeTab);
+    });
+    const main = document.getElementById('appMain');
+    if (state.activeTab === 'kb') main.innerHTML = renderKB();
+    else if (state.activeTab === 'todos') main.innerHTML = renderTodos();
+    else if (state.activeTab === 'roadmap') main.innerHTML = renderRoadmap();
+
+    if (document.getElementById('cardOverlay').classList.contains('open')) {
+      renderDrawerContent();
+    }
+  }
+
+  // ---------- Unlock / Lock Flow ----------
+  function showLockScreen(errMsg = '') {
+    document.getElementById('appShell').classList.remove('unlocked');
+    document.getElementById('lockScreen').style.display = 'flex';
+    const errEl = document.getElementById('loginError');
+    if (errMsg) {
+      errEl.textContent = errMsg;
+      errEl.classList.add('show');
+    } else {
+      errEl.classList.remove('show');
+    }
+  }
+
+  function showAppShell() {
+    document.getElementById('lockScreen').style.display = 'none';
+    document.getElementById('appShell').classList.add('unlocked');
+  }
+
+  async function tryUnlock(token, remember) {
+    const btn = document.getElementById('loginBtn');
+    const errEl = document.getElementById('loginError');
+    errEl.classList.remove('show');
+    btn.disabled = true;
+    btn.textContent = '正在解锁并载入最新笔记...';
+
+    try {
+      state.token = token.trim();
+      await loadAllFromCloud();
+      if (remember) {
+        try { localStorage.setItem(STORAGE_KEY, state.token); } catch (_) {}
+      } else {
+        try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+      }
+      showAppShell();
+    } catch (err) {
+      state.token = '';
+      if (err && err.message === 'AUTH_FAILED') {
+        showLockScreen('通行密码不正确或权限不足，请核对后再试。');
+      } else {
+        showLockScreen('连接云端失败，请检查网络后再试。');
+      }
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '解锁进入看板';
+    }
+  }
+
+  document.getElementById('loginForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const val = document.getElementById('tokenInput').value.trim();
+    const remember = document.getElementById('rememberCheck').checked;
+    if (!val) return;
+    tryUnlock(val, remember);
+  });
+
+  document.getElementById('lockOutBtn').addEventListener('click', () => {
+    if (!confirm('确认锁定并退出当前设备吗？下次进入需重新输入通行密码。')) return;
+    state.token = '';
+    try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+    document.getElementById('tokenInput').value = '';
+    closeCardDrawer();
+    showLockScreen();
+  });
+
+  document.getElementById('refreshBtn').addEventListener('click', async () => {
+    try {
+      await loadAllFromCloud();
+      showToast('已拉取云端最新笔记');
+    } catch (_) {
+      showToast('刷新未成功，请检查网络', 'warn');
+      setSyncState(false, '云端实时同步');
+    }
+  });
+
+  // ---------- Navigation & Search ----------
+  document.querySelector('.main-nav').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-tab]');
+    if (!btn) return;
+    state.activeTab = btn.dataset.tab;
+    sessionStorage.setItem('castle_tab', state.activeTab);
+    render();
+  });
+
+  const searchInput = document.getElementById('globalSearch');
+  const searchClear = document.getElementById('searchClear');
+  searchInput.addEventListener('input', () => {
+    state.search = searchInput.value.trim();
+    searchClear.classList.toggle('show', !!state.search);
+    render();
+  });
+  searchClear.addEventListener('click', () => {
+    searchInput.value = '';
+    state.search = '';
+    searchClear.classList.remove('show');
+    render();
+  });
+
+  // ---------- Batch Import ----------
+  function openImportModal() {
+    const sel = document.getElementById('importOwner');
+    sel.innerHTML = ['全局', ...state.parsed.clients.map(c => c.displayName)]
+      .map(o => `<option value="${esc(o)}">归属：${esc(o)}</option>`).join('');
+    document.getElementById('importTextarea').value = '';
+    document.getElementById('importOverlay').classList.add('open');
+  }
+  document.getElementById('importCancelBtn').addEventListener('click', () => {
+    document.getElementById('importOverlay').classList.remove('open');
+  });
+  document.getElementById('importConfirmBtn').addEventListener('click', async () => {
+    const raw = document.getElementById('importTextarea').value;
+    const lines = raw.split('\n').map(l => l.replace(/^\s*([-*•]|\d+[.、)])\s*/, '').trim()).filter(Boolean);
+    if (!lines.length) { showToast('请先粘贴至少一条待办内容', 'warn'); return; }
+    const owner = document.getElementById('importOwner').value;
+    const category = document.getElementById('importCategory').value;
+    const source = document.getElementById('importSource').value;
+    document.getElementById('importOverlay').classList.remove('open');
+
+    const newItems = lines.map(txt => ({
+      done: false, category, dueDate: '', owner, source, text: txt, feedback: '', updated: TODAY_STR
+    }));
+    state.parsed.todosOpen = [...newItems, ...state.parsed.todosOpen];
+    render();
+    await saveTodosToCloud();
+  });
+
+  // ---------- Drawer Events ----------
+  document.getElementById('drawerCloseBtn').addEventListener('click', closeCardDrawer);
+  document.getElementById('cardOverlay').addEventListener('click', e => {
+    if (e.target.id === 'cardOverlay') closeCardDrawer();
+    const linkBtn = e.target.closest('[data-open-card]');
+    if (linkBtn) openCardDrawer(linkBtn.dataset.openCard, true);
+  });
+  document.getElementById('drawerBackBtn').addEventListener('click', () => {
+    if (state.drawerHistory.length > 1) {
+      state.drawerHistory.pop();
+      state.drawerActiveTabIdx = 0;
+      renderDrawerContent();
+    }
+  });
+  document.getElementById('drawerTabs').addEventListener('click', e => {
+    const tab = e.target.closest('.drawer-tab');
+    if (!tab) return;
+    state.drawerActiveTabIdx = Number(tab.dataset.drawerTab);
+    renderDrawerContent();
+  });
+  document.getElementById('cardOverlay').addEventListener('change', async e => {
+    const chk = e.target.closest('[data-card-rem-client]');
+    if (!chk) return;
+    const client = chk.dataset.cardRemClient;
+    const date = chk.dataset.cardRemDate;
+    const text = chk.dataset.cardRemText;
+    const wantDone = chk.checked;
+    const nk = normKey(text);
+
+    if (wantDone) {
+      const idx = state.parsed.todosOpen.findIndex(t => t.owner === client && (normKey(t.text).includes(nk.slice(0, 12)) || nk.includes(normKey(t.text).slice(0, 12))));
+      if (idx >= 0) {
+        const [moved] = state.parsed.todosOpen.splice(idx, 1);
+        moved.done = true;
+        moved.updated = TODAY_STR;
+        state.parsed.todosDone.unshift(moved);
+      } else {
+        state.parsed.todosDone.unshift({ done: true, category: '近期节点', dueDate: date, owner: client, source: '提醒日历', text, feedback: '', updated: TODAY_STR });
+      }
+    } else {
+      const idx = state.parsed.todosDone.findIndex(t => t.owner === client && (normKey(t.text).includes(nk.slice(0, 12)) || nk.includes(normKey(t.text).slice(0, 12))));
+      if (idx >= 0) {
+        const [moved] = state.parsed.todosDone.splice(idx, 1);
+        moved.done = false;
+        moved.updated = TODAY_STR;
+        state.parsed.todosOpen.unshift(moved);
+      }
+    }
+    render();
+    await saveTodosToCloud();
+  });
+
+  // ---------- Main Area Events ----------
+  const appMain = document.getElementById('appMain');
+  appMain.addEventListener('click', async e => {
+    const openBtn = e.target.closest('[data-open-card]');
+    if (openBtn) { openCardDrawer(openBtn.dataset.openCard, true); return; }
+
+    const kpi = e.target.closest('[data-kpi]');
+    if (kpi) {
+      const k = kpi.dataset.kpi;
+      if (k === 'clients') { state.kbSubTab = 'clients'; state.clientFilter = 'all'; }
+      else if (k === 'master') { state.kbSubTab = 'master'; state.masterFilter = 'all'; state.masterClient = 'all'; }
+      else if (k === 'overdue') { state.kbSubTab = 'master'; state.masterFilter = 'overdue'; state.masterClient = 'all'; }
+      else if (k === 'us') { state.kbSubTab = 'master'; state.masterFilter = 'us'; state.masterClient = 'all'; }
+      else if (k === 'todos') { state.activeTab = 'todos'; sessionStorage.setItem('castle_tab', 'todos'); }
+      sessionStorage.setItem('castle_kb_sub', state.kbSubTab);
+      render();
+      return;
+    }
+
+    const kbSub = e.target.closest('[data-kb-sub]');
+    if (kbSub) { state.kbSubTab = kbSub.dataset.kbSub; sessionStorage.setItem('castle_kb_sub', state.kbSubTab); render(); return; }
+
+    const cf = e.target.closest('[data-client-filter]');
+    if (cf) { state.clientFilter = cf.dataset.clientFilter; render(); return; }
+
+    const mf = e.target.closest('[data-master-filter]');
+    if (mf) { state.masterFilter = mf.dataset.masterFilter; render(); return; }
+
+    const tj = e.target.closest('[data-todo-jump]');
+    if (tj) { state.todoFilter = tj.dataset.todoJump; render(); return; }
+
+    const tf = e.target.closest('[data-todo-filter]');
+    if (tf) { state.todoFilter = tf.dataset.todoFilter; render(); return; }
+
+    if (e.target.closest('#toggleAddTodoBtn')) {
+      state.showAddTodo = !state.showAddTodo;
+      render();
+      if (state.showAddTodo) setTimeout(() => document.getElementById('newTodoText')?.focus(), 40);
+      return;
+    }
+    if (e.target.closest('#cancelAddTodoBtn')) { state.showAddTodo = false; render(); return; }
+    if (e.target.closest('#saveAddTodoBtn')) { submitNewTodo(); return; }
+    if (e.target.closest('#openImportBtn')) { openImportModal(); return; }
+    if (e.target.closest('#syncCardsBtn')) { syncFromCustomerCards(); return; }
+
+    const fbEdit = e.target.closest('[data-fb-edit]');
+    if (fbEdit) {
+      const [listKey, idxStr] = fbEdit.dataset.fbEdit.split(':');
+      state.editingFeedbackList = listKey;
+      state.editingFeedbackIdx = Number(idxStr);
+      render();
+      setTimeout(() => document.getElementById(`fbInput_${listKey}_${idxStr}`)?.focus(), 30);
+      return;
+    }
+    if (e.target.closest('[data-fb-cancel]')) {
+      state.editingFeedbackList = null;
+      state.editingFeedbackIdx = null;
+      render();
+      return;
+    }
+    const fbSave = e.target.closest('[data-fb-save]');
+    if (fbSave) {
+      const [listKey, idxStr] = fbSave.dataset.fbSave.split(':');
+      saveFeedback(listKey, Number(idxStr));
+      return;
+    }
+
+    const delBtn = e.target.closest('[data-todo-del]');
+    if (delBtn) {
+      const [listKey, idxStr] = delBtn.dataset.todoDel.split(':');
+      if (!confirm('确认删除这条待办吗？')) return;
+      const arr = listKey === 'done' ? state.parsed.todosDone : state.parsed.todosOpen;
+      arr.splice(Number(idxStr), 1);
+      render();
+      await saveTodosToCloud();
+    }
+  });
+
+  appMain.addEventListener('change', async e => {
+    if (e.target.id === 'masterClientSelect') { state.masterClient = e.target.value; render(); return; }
+    if (e.target.id === 'todoOwnerSelect') { state.todoOwner = e.target.value; render(); return; }
+
+    const chk = e.target.closest('[data-todo-toggle]');
+    if (chk) {
+      const [listKey, idxStr] = chk.dataset.todoToggle.split(':');
+      const idx = Number(idxStr);
+      if (listKey === 'open') {
+        const [moved] = state.parsed.todosOpen.splice(idx, 1);
+        if (moved) { moved.done = true; moved.updated = TODAY_STR; state.parsed.todosDone.unshift(moved); }
+      } else {
+        const [moved] = state.parsed.todosDone.splice(idx, 1);
+        if (moved) { moved.done = false; moved.updated = TODAY_STR; state.parsed.todosOpen.unshift(moved); }
+      }
+      render();
+      await saveTodosToCloud();
+    }
+  });
+
+  appMain.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.id === 'newTodoText') { e.preventDefault(); submitNewTodo(); }
+    if (e.key === 'Enter' && e.target.id && e.target.id.startsWith('fbInput_')) {
+      e.preventDefault();
+      const parts = e.target.id.split('_');
+      saveFeedback(parts[1], Number(parts[2]));
+    }
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      closeCardDrawer();
+      document.getElementById('importOverlay').classList.remove('open');
+    }
+  });
+
+  async function submitNewTodo() {
+    const text = (document.getElementById('newTodoText')?.value || '').trim();
+    if (!text) { showToast('请输入待办内容', 'warn'); return; }
+    const owner = document.getElementById('newTodoOwner')?.value || '全局';
+    const category = document.getElementById('newTodoCat')?.value || '手工与旧清单';
+    const dueDate = document.getElementById('newTodoDate')?.value || '';
+    const feedback = (document.getElementById('newTodoFeedback')?.value || '').trim();
+
+    state.parsed.todosOpen.unshift({
+      done: false,
+      category,
+      dueDate,
+      owner,
+      source: '手工新增',
+      text,
+      feedback: feedback ? `[${formatDateMD(TODAY)}] ${feedback}` : '',
+      updated: TODAY_STR
+    });
+    state.showAddTodo = false;
+    render();
+    await saveTodosToCloud();
+  }
+
+  async function saveFeedback(listKey, idx) {
+    const input = document.getElementById(`fbInput_${listKey}_${idx}`);
+    if (!input) return;
+    let val = input.value.trim();
+    const arr = listKey === 'done' ? state.parsed.todosDone : state.parsed.todosOpen;
+    const item = arr[idx];
+    if (!item) return;
+
+    if (val && !val.startsWith('[') && val !== item.feedback) {
+      val = `[${formatDateMD(TODAY)}] ${val}`;
+    }
+    item.feedback = val;
+    item.updated = TODAY_STR;
+    state.editingFeedbackList = null;
+    state.editingFeedbackIdx = null;
+    render();
+    await saveTodosToCloud();
+  }
+
+  // ---------- Auto-unlock if saved on this device ----------
+  (function init() {
+    let saved = '';
+    try { saved = localStorage.getItem(STORAGE_KEY) || ''; } catch (_) {}
+    if (saved) {
+      document.getElementById('tokenInput').value = saved;
+      tryUnlock(saved, true);
+    }
+  })();
+})();
+</script>
+</body>
+</html>
