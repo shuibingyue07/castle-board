@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
-<title>城堡总控台</title>
+<title>BD 工作台</title>
 <style>
   :root {
     --bg: #F6F5F0;
@@ -76,8 +76,9 @@
     border-radius: 14px;
     background: linear-gradient(135deg, #1C4E5A, #2D6E7E);
     color: #fff;
-    font-size: 20px;
+    font-size: 18px;
     font-weight: 700;
+    letter-spacing: 0.02em;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -186,7 +187,8 @@
     background: linear-gradient(135deg, #1C4E5A, #2D6E7E);
     color: #fff;
     font-weight: 700;
-    font-size: 14px;
+    font-size: 13px;
+    letter-spacing: 0.02em;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -720,8 +722,8 @@
 
 <section class="lock-screen" id="lockScreen">
   <div class="lock-card">
-    <div class="lock-logo">城</div>
-    <h1>城堡总控台</h1>
+    <div class="lock-logo">BD</div>
+    <h1>BD 工作台</h1>
     <p class="lock-sub">本页面为私密空壳入口，不包含任何业务内容。输入专属通行密码后，将实时直连你的私密笔记。</p>
     <form id="loginForm">
       <label class="lock-label" for="tokenInput">专属通行密码</label>
@@ -730,7 +732,7 @@
         <input id="rememberCheck" type="checkbox" checked>
         <span>在这台设备上记住密码（下次打开直接进）</span>
       </label>
-      <button id="loginBtn" class="lock-btn" type="submit">解锁进入看板</button>
+      <button id="loginBtn" class="lock-btn" type="submit">解锁进入工作台</button>
       <div id="loginError" class="lock-error"></div>
     </form>
     <details class="lock-help">
@@ -748,9 +750,9 @@
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <div class="brand-mark">城</div>
+        <div class="brand-mark">BD</div>
         <div class="brand-text">
-          <h1>城堡总控看板</h1>
+          <h1>BD 工作台</h1>
           <div class="sub" id="todayLabel">加载中...</div>
         </div>
       </div>
@@ -2372,7 +2374,7 @@
           <div class="section-card">
             <h2>长期常驻与槽点收集箱 <span class="badge badge-gray">每季度末集中复盘</span></h2>
             <ul class="roadmap-list">
-              <li><div><strong>常驻 1：</strong>城堡看板与知识库维护优化</div></li>
+              <li><div><strong>常驻 1：</strong>BD 工作台与知识库维护优化</div></li>
               <li><div><strong>常驻 2：</strong>如何与 AI 更好地协作（双电脑衔接、口径核查、落库节奏）</div></li>
               ${ov.inboxItems.map(txt => `<li><div>${renderInline(txt)}</div></li>`).join('')}
             </ul>
