@@ -727,10 +727,9 @@
     <div class="todo-form-row" style="margin-bottom:10px;">
       <select id="importOwner" class="select-clean"></select>
       <select id="importCategory" class="select-clean">
-        <option value="手工与旧清单">归类：手工与旧清单</option>
         <option value="我方待推进">归类：我方待推进</option>
-        <option value="近期节点">归类：近期节点</option>
         <option value="等对方或数据">归类：等对方或数据</option>
+        <option value="其他与手工">归类：其他与手工</option>
       </select>
       <select id="importSource" class="select-clean">
         <option value="旧工作清单">来源：旧工作清单</option>
@@ -1364,7 +1363,7 @@
       const tbl = parseMdTable(block);
       return tbl.rows.map(cols => ({
         done: isDone || (cols[0] || '').includes('x') || (cols[0] || '').includes('X'),
-        category: cols[1] || '我方待推进',
+        category: (cols[1] === '等对方或数据' ? '等对方或数据' : (cols[1] === '其他与手工' || cols[1] === '手工与旧清单' ? '其他与手工' : '我方待推进')),
         dueDate: cols[2] || '',
         owner: cols[3] || '全局',
         source: cols[4] || '客户卡',
@@ -1634,7 +1633,7 @@
       (c.reminders || []).forEach(r => {
         if (!hasSimilar(c.displayName, r.text)) {
           const validDate = parseYMD(r.date) ? r.date : '';
-          added.push({ done: false, category: validDate ? '近期节点' : '等对方或数据', dueDate: validDate, owner: c.displayName, source: '提醒日历', text: r.text, feedback: '', updated: TODAY_STR });
+          const isWaitRem = /^等|^查|^确认/.test(r.text); added.push({ done: false, category: isWaitRem ? '等对方或数据' : '我方待推进', dueDate: validDate, owner: c.displayName, source: '提醒日历', text: r.text, feedback: '', updated: TODAY_STR });
           existingKeys.add(`${c.displayName}::${normKey(r.text).slice(0, 18)}`);
         }
       });
@@ -1650,7 +1649,7 @@
             const isWaiting = /^等/.test(clean) || /等.*反馈|等.*数据|等.*PK/i.test(clean);
             added.push({
               done: false,
-              category: dMatch ? '近期节点' : (isWaiting ? '等对方或数据' : '我方待推进'),
+              category: isWaiting ? '等对方或数据' : '我方待推进',
               dueDate: dMatch ? dMatch[1] : '',
               owner: c.displayName,
               source: '客户卡',
@@ -1927,11 +1926,12 @@
   function renderTodos() {
     const openList = state.parsed.todosOpen;
     const doneList = state.parsed.todosDone;
+    const weekLimit = addDays(TODAY_STR, 7);
     const dueCount = openList.filter(t => t.dueDate && t.dueDate <= TODAY_STR).length;
-    const nearCount = openList.filter(t => t.category === '近期节点' || t.dueDate).length;
+    const weekCount = openList.filter(t => t.dueDate && t.dueDate <= weekLimit).length;
     const usCount = openList.filter(t => t.category === '我方待推进').length;
     const waitCount = openList.filter(t => t.category === '等对方或数据').length;
-    const manualCount = openList.filter(t => t.category === '手工与旧清单').length;
+    const manualCount = openList.filter(t => t.category === '其他与手工').length;
 
     const ownerOptions = ['all', '全局', ...state.parsed.clients.map(c => c.displayName)];
     const isDoneView = state.todoFilter === 'done';
@@ -1941,10 +1941,10 @@
       .map((item, origIdx) => ({ item, origIdx }))
       .filter(({ item }) => {
         if (!isDoneView) {
-          if (state.todoFilter === 'near' && !(item.category === '近期节点' || item.dueDate)) return false;
+          if (state.todoFilter === 'week' && !(item.dueDate && item.dueDate <= weekLimit)) return false;
           if (state.todoFilter === 'us' && item.category !== '我方待推进') return false;
           if (state.todoFilter === 'wait' && item.category !== '等对方或数据') return false;
-          if (state.todoFilter === 'manual' && item.category !== '手工与旧清单') return false;
+          if (state.todoFilter === 'manual' && item.category !== '其他与手工') return false;
         }
         if (state.todoOwner !== 'all' && item.owner !== state.todoOwner) return false;
         if (state.search) {
@@ -1965,7 +1965,7 @@
 
     const clientSelectOpts = (selected) => ['全局', ...state.parsed.clients.map(c => c.displayName)]
       .map(o => `<option value="${esc(o)}" ${o === selected ? 'selected' : ''}>${esc(o)}</option>`).join('');
-    const catSelectOpts = (selected) => ['近期节点', '我方待推进', '等对方或数据', '手工与旧清单']
+    const catSelectOpts = (selected) => ['我方待推进', '等对方或数据', '其他与手工']
       .map(c => `<option value="${esc(c)}" ${c === selected ? 'selected' : ''}>${esc(c)}</option>`).join('');
 
     return `
@@ -1975,30 +1975,30 @@
           <div class="kpi-value accent">${openList.length}</div>
           <div class="kpi-sub">覆盖全部客户与全局事项</div>
         </div>
-        <div class="kpi-card" data-todo-jump="near">
-          <div class="kpi-label">有日期节点 / 提醒</div>
-          <div class="kpi-value ${dueCount ? 'danger' : 'warn'}">${nearCount}</div>
-          <div class="kpi-sub">${dueCount ? `其中今日及逾期 ${dueCount} 条` : '近期节点一目了然'}</div>
+        <div class="kpi-card" data-todo-jump="week">
+          <div class="kpi-label">7 天内到期</div>
+          <div class="kpi-value ${dueCount ? 'danger' : 'warn'}">${weekCount}</div>
+          <div class="kpi-sub">${dueCount ? `其中今日及逾期 ${dueCount} 条` : '本周重点关注节点'}</div>
         </div>
         <div class="kpi-card" data-todo-jump="us">
           <div class="kpi-label">我方待推进</div>
           <div class="kpi-value blue">${usCount}</div>
-          <div class="kpi-sub">发材料、排会、内部确认</div>
+          <div class="kpi-sub">等对方或数据 ${waitCount} 条</div>
         </div>
         <div class="kpi-card" data-todo-jump="done">
           <div class="kpi-label">已完成留档</div>
           <div class="kpi-value" style="color:var(--green-text);">${doneList.length}</div>
-          <div class="kpi-sub">勾选记录与备注永久留存</div>
+          <div class="kpi-sub">写过反馈可随时让我归位</div>
         </div>
       </div>
 
       <div class="toolbar">
         <div class="pill-group">
           <button class="pill ${state.todoFilter === 'all_open' ? 'active' : ''}" data-todo-filter="all_open">全部待办 <span class="cnt">${openList.length}</span></button>
-          <button class="pill ${state.todoFilter === 'near' ? 'active' : ''}" data-todo-filter="near">近期节点 <span class="cnt">${nearCount}</span></button>
           <button class="pill ${state.todoFilter === 'us' ? 'active' : ''}" data-todo-filter="us">我方待推进 <span class="cnt">${usCount}</span></button>
           <button class="pill ${state.todoFilter === 'wait' ? 'active' : ''}" data-todo-filter="wait">等对方或数据 <span class="cnt">${waitCount}</span></button>
-          <button class="pill ${state.todoFilter === 'manual' ? 'active' : ''}" data-todo-filter="manual">手工与旧清单 <span class="cnt">${manualCount}</span></button>
+          ${manualCount > 0 ? `<button class="pill ${state.todoFilter === 'manual' ? 'active' : ''}" data-todo-filter="manual">其他与手工 <span class="cnt">${manualCount}</span></button>` : ''}
+          <button class="pill ${state.todoFilter === 'week' ? 'active' : ''}" data-todo-filter="week">7 天内到期 <span class="cnt">${weekCount}</span></button>
           <button class="pill ${state.todoFilter === 'done' ? 'active' : ''}" data-todo-filter="done">已完成 <span class="cnt">${doneList.length}</span></button>
         </div>
 
@@ -2016,7 +2016,7 @@
         <div class="todo-add-bar ${state.showAddTodo ? 'open' : ''}" id="todoAddBar">
           <div class="todo-form-row">
             <select id="newTodoOwner" class="select-clean">${clientSelectOpts('全局')}</select>
-            <select id="newTodoCat" class="select-clean">${catSelectOpts('手工与旧清单')}</select>
+            <select id="newTodoCat" class="select-clean">${catSelectOpts('我方待推进')}</select>
             <input id="newTodoDate" type="date" class="input-clean" title="可选日期节点">
             <input id="newTodoText" type="text" class="input-clean" style="flex:1;min-width:260px;" placeholder="输入待办事项内容，按回车保存...">
           </div>
@@ -2463,7 +2463,7 @@
         moved.updated = TODAY_STR;
         state.parsed.todosDone.unshift(moved);
       } else {
-        state.parsed.todosDone.unshift({ done: true, category: '近期节点', dueDate: parseYMD(date) ? date : '', owner: client, source: '提醒日历', text, feedback: '', updated: TODAY_STR });
+        state.parsed.todosDone.unshift({ done: true, category: '我方待推进', dueDate: parseYMD(date) ? date : '', owner: client, source: '提醒日历', text, feedback: '', updated: TODAY_STR });
       }
     } else {
       const idx = state.parsed.todosDone.findIndex(t => t.owner === client && (normKey(t.text).includes(nk.slice(0, 12)) || nk.includes(normKey(t.text).slice(0, 12))));
@@ -2551,7 +2551,6 @@
       const catSelect = document.getElementById(`edCat_${listKey}_${idxStr}`);
       if (dateInput) {
         dateInput.value = addDays(dateInput.value, days);
-        if (catSelect) catSelect.value = '近期节点';
       }
       return;
     }
@@ -2633,7 +2632,7 @@
     const text = (document.getElementById('newTodoText')?.value || '').trim();
     if (!text) { showToast('请输入待办内容', 'warn'); return; }
     const owner = document.getElementById('newTodoOwner')?.value || '全局';
-    const category = document.getElementById('newTodoCat')?.value || '手工与旧清单';
+    const category = document.getElementById('newTodoCat')?.value || '我方待推进';
     const dueDate = document.getElementById('newTodoDate')?.value || '';
     const feedback = (document.getElementById('newTodoFeedback')?.value || '').trim();
 
