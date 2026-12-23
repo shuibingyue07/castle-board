@@ -542,6 +542,19 @@
     transition: background 0.12s;
   }
   .btn-merge:hover { background: #143B45; }
+  .btn-done {
+    border: 1px solid var(--green-border);
+    background: var(--green-bg);
+    color: var(--green-text);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 11px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.12s;
+  }
+  .btn-done:hover { background: #D1FAE5; }
   .pill.pill-amber {
     background: #FEF3C7;
     border-color: #E9D4A2;
@@ -844,6 +857,7 @@
   const BRANCH = 'main';
   const TODOS_PATH = '00_知识库/02_全局待办.md';
   const STORAGE_KEY = 'castle_board_key_v1';
+  const CACHE_KEY = 'castle_board_cache_v1';
 
   // ---------- Date Utilities ----------
   function formatDateYMD(d) {
@@ -884,6 +898,7 @@
   // ---------- State ----------
   const state = {
     token: '',
+    commitSha: '',
     fileShas: {},
     saveQueue: Promise.resolve(),
     activeTab: sessionStorage.getItem('castle_tab') || 'kb',
@@ -962,7 +977,7 @@
     return repoPath.split('/').map(encodeURIComponent).join('/');
   }
 
-  async function fetchBranchTree() {
+  async function fetchBranchHead() {
     const brRes = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/branches/${BRANCH}`, {
       headers: authHeaders(),
       cache: 'no-store'
@@ -970,11 +985,15 @@
     if (brRes.status === 401 || brRes.status === 403) throw new Error('AUTH_FAILED');
     if (!brRes.ok) throw new Error('LOAD_FAILED');
     const br = await brRes.json();
-    const treeSha = br.commit.commit.tree.sha;
+    return { commitSha: br.commit.sha, treeSha: br.commit.commit.tree.sha };
+  }
+
+  async function fetchTree(treeSha) {
     const treeRes = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/git/trees/${treeSha}?recursive=1`, {
       headers: authHeaders(),
       cache: 'no-store'
     });
+    if (treeRes.status === 401 || treeRes.status === 403) throw new Error('AUTH_FAILED');
     if (!treeRes.ok) throw new Error('LOAD_FAILED');
     const treeData = await treeRes.json();
     return treeData.tree || [];
@@ -995,9 +1014,50 @@
     }
   }
 
-  async function loadAllFromCloud() {
+  // 一次 GraphQL 请求取回全部 Markdown 正文。之前逐个 blob 拉取，44 个文件要 20 秒以上。
+  async function fetchBlobTextsGraphQL(targets, commitSha) {
+    if (!targets.length) return;
+    const fields = targets.map((t, i) => `f${i}: object(expression: ${JSON.stringify(`${commitSha}:${t.path}`)}) { ... on Blob { text } }`).join(' ');
+    const query = `query { repository(owner: "${OWNER}", name: "${REPO}") { ${fields} } }`;
+    const res = await fetch('https://api.github.com/graphql', {
+      method: 'POST',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ query })
+    });
+    if (!res.ok) throw new Error('GRAPHQL_FAILED');
+    const data = await res.json();
+    const repo = data && data.data && data.data.repository;
+    if (!repo || (data.errors && data.errors.length)) throw new Error('GRAPHQL_FAILED');
+    const texts = targets.map((t, i) => repo[`f${i}`] && repo[`f${i}`].text);
+    if (texts.some(txt => typeof txt !== 'string')) throw new Error('GRAPHQL_INCOMPLETE');
+    targets.forEach((t, i) => t.assign(texts[i]));
+  }
+
+  function readBoardCache() {
+    try {
+      const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+      if (!cached || !cached.raw || typeof cached.raw.todosMd !== 'string') return null;
+      return cached;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function saveBoardCache() {
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify({
+        commitSha: state.commitSha || '',
+        fileShas: state.fileShas || {},
+        raw: state.raw,
+        savedAt: Date.now()
+      }));
+    } catch (_) {}
+  }
+
+  async function loadAllFromCloud(prefetchedHead) {
     setSyncState(true, '正在载入最新笔记...');
-    const entries = await fetchBranchTree();
+    const head = prefetchedHead || await fetchBranchHead();
+    const entries = await fetchTree(head.treeSha);
 
     const targetsToLoad = [];
     const nextRaw = {
@@ -1012,38 +1072,50 @@
       const p = item.path;
       if (p === 'docs/overview.md') {
         nextShas[p] = item.sha;
-        targetsToLoad.push({ sha: item.sha, assign: (txt) => { nextRaw.overview = txt; } });
+        targetsToLoad.push({ sha: item.sha, path: p, assign: (txt) => { nextRaw.overview = txt; } });
       } else if (p === TODOS_PATH) {
         nextShas[p] = item.sha;
-        targetsToLoad.push({ sha: item.sha, assign: (txt) => { nextRaw.todosMd = txt; } });
+        targetsToLoad.push({ sha: item.sha, path: p, assign: (txt) => { nextRaw.todosMd = txt; } });
       } else if (p.startsWith('00_知识库/20_客户卡/')) {
         nextShas[p] = item.sha;
         const fn = p.split('/').pop();
-        targetsToLoad.push({ sha: item.sha, assign: (txt) => { nextRaw.cards.clients[fn] = txt; } });
+        targetsToLoad.push({ sha: item.sha, path: p, assign: (txt) => { nextRaw.cards.clients[fn] = txt; } });
       } else if (p.startsWith('00_知识库/10_产品卡/')) {
         nextShas[p] = item.sha;
         const fn = p.split('/').pop();
-        targetsToLoad.push({ sha: item.sha, assign: (txt) => { nextRaw.cards.products[fn] = txt; } });
+        targetsToLoad.push({ sha: item.sha, path: p, assign: (txt) => { nextRaw.cards.products[fn] = txt; } });
       } else if (p.startsWith('00_知识库/30_靶点卡/')) {
         nextShas[p] = item.sha;
         const fn = p.split('/').pop();
-        targetsToLoad.push({ sha: item.sha, assign: (txt) => { nextRaw.cards.targets[fn] = txt; } });
+        targetsToLoad.push({ sha: item.sha, path: p, assign: (txt) => { nextRaw.cards.targets[fn] = txt; } });
       } else if (p.startsWith('00_知识库/40_适应症卡/')) {
         nextShas[p] = item.sha;
         const fn = p.split('/').pop();
-        targetsToLoad.push({ sha: item.sha, assign: (txt) => { nextRaw.cards.indications[fn] = txt; } });
+        targetsToLoad.push({ sha: item.sha, path: p, assign: (txt) => { nextRaw.cards.indications[fn] = txt; } });
       }
     });
 
-    await fetchInBatches(targetsToLoad, async (t) => {
-      const txt = await fetchBlobText(t.sha);
-      t.assign(txt);
-    }, 10);
+    let loadedByGraphQL = false;
+    try {
+      await fetchBlobTextsGraphQL(targetsToLoad, head.commitSha);
+      loadedByGraphQL = true;
+    } catch (_) {
+      loadedByGraphQL = false;
+    }
+    if (!loadedByGraphQL) {
+      // GraphQL 不可用时退回原来的 REST 逐个 blob 拉取
+      await fetchInBatches(targetsToLoad, async (t) => {
+        const txt = await fetchBlobText(t.sha);
+        t.assign(txt);
+      }, 10);
+    }
 
     state.fileShas = nextShas;
     state.raw = nextRaw;
+    state.commitSha = head.commitSha;
     rebuildParsed();
     render();
+    saveBoardCache();
     setSyncState(false, '云端实时同步');
   }
 
@@ -1073,6 +1145,9 @@
       if (data && data.content && data.content.sha) {
         state.fileShas[repoPath] = data.content.sha;
       }
+      if (data && data.commit && data.commit.sha) {
+        state.commitSha = data.commit.sha;
+      }
       return { ok: true, status: res.status };
     }
     return { ok: false, status: res.status };
@@ -1090,6 +1165,7 @@
       const res = await putFileDirect(TODOS_PATH, md, `更新全局待办（网页看板 ${TODAY_STR}）`);
       if (res.ok) {
         state.raw.todosMd = md;
+        saveBoardCache();
         setSyncState(false, '云端实时同步');
         showToast(customToast || '已实时同步到云端笔记');
         return true;
@@ -1266,6 +1342,7 @@
         }
       }
 
+      saveBoardCache();
       setSyncState(false, '云端实时同步');
       if (cardSyncedName) {
         showToast(`已同步更新待办与 ${cardSyncedName} 客户卡`);
@@ -1476,7 +1553,7 @@
       '',
       `> 更新日期：${TODAY_STR} ｜ 定位：跨客户、跨来源的统一待办 Checking List（与网页看板实时双向同步）`,
       '> 来源覆盖：客户卡（现在要做什么 / 提醒日历 / 推进线）、会议纪要、邮件扫描、手工新增 / 旧工作清单并入。',
-      '> 维护规则：从录音与邮件自动摘取的新任务先放入「待确认（录音与邮件摘取）」，经确认或修改后再并入正式「未完成待办」。在网页看板中勾选完成、填写进展反馈、确认并入或新增事项后会自动保存回本文件，请勿删改表头列名。',
+      '> 维护规则：从录音与邮件自动摘取的新任务先放入「待确认（录音与邮件摘取）」，经确认或修改后再并入正式「未完成待办」，已办妥的点「已办妥」直接记入「已完成记录」。在网页看板中勾选完成、填写进展反馈、确认并入或新增事项后会自动保存回本文件，请勿删改表头列名。',
       '',
       '## 待确认（录音与邮件摘取）',
       '',
@@ -2115,6 +2192,7 @@
           ` : isPendingView ? `
             <div class="todo-actions">
               <button class="btn-merge" data-todo-merge="${origIdx}">确认并入总清单</button>
+              <button class="btn-done" data-todo-complete="${origIdx}" title="这件事已经做完，直接记入已完成记录">已办妥</button>
               <button class="text-action" data-todo-edit="pending:${origIdx}:full">修改后再并入</button>
               <button class="text-action" data-todo-edit="pending:${origIdx}:feedback">${item.feedback ? '修改备注' : '+ 写备注'}</button>
               <button class="text-action danger" data-todo-del="pending:${origIdx}">忽略删除</button>
@@ -2261,7 +2339,7 @@
             <div class="pending-title">
               <span>待确认（录音与邮件自动摘取）</span>
               <span class="badge badge-amber">${pendingItems.length} 条</span>
-              <span class="pending-sub">先核对或修改，确认后再并入正式总清单</span>
+              <span class="pending-sub">先核对或修改，未办妥的确认后并入总清单，已办妥的直接记入已完成记录</span>
             </div>
             ${pendingItems.length > 1 ? `<button class="btn-ghost" style="padding:4px 10px;font-size:12px;" id="mergeAllPendingBtn">全部并入总清单</button>` : ''}
           </div>
@@ -2486,20 +2564,48 @@
     const errEl = document.getElementById('loginError');
     errEl.classList.remove('show');
     btn.disabled = true;
-    btn.textContent = '正在解锁并载入最新笔记...';
+    btn.textContent = '正在验证...';
+    let showingCache = false;
 
     try {
       state.token = token.trim();
-      await loadAllFromCloud();
+      // 先用一次轻量请求校验密码并拿到最新提交号
+      const head = await fetchBranchHead();
+      const cached = readBoardCache();
+      if (cached) {
+        // 本机有缓存就先秒开，展示上次同步的内容
+        state.raw = cached.raw;
+        state.fileShas = cached.fileShas || {};
+        state.commitSha = cached.commitSha || '';
+        rebuildParsed();
+        render();
+        showAppShell();
+        showingCache = true;
+      }
+      if (cached && cached.commitSha && cached.commitSha === head.commitSha) {
+        // 云端没有新提交，缓存就是最新内容
+        setSyncState(false, '云端实时同步');
+      } else {
+        btn.textContent = '正在载入最新笔记...';
+        setSyncState(true, '正在载入最新笔记...');
+        await loadAllFromCloud(head);
+        showAppShell();
+      }
       if (remember) {
         try { localStorage.setItem(STORAGE_KEY, state.token); } catch (_) {}
       } else {
         try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
       }
-      showAppShell();
     } catch (err) {
-      state.token = '';
-      showLockScreen(err && err.message === 'AUTH_FAILED' ? '通行密码不正确或权限不足，请核对后再试。' : '连接云端失败，请检查网络后再试。');
+      const authFailed = err && err.message === 'AUTH_FAILED';
+      if (showingCache && !authFailed) {
+        // 密码校验已通过，只是刷新失败：继续显示本机缓存
+        setSyncState(false, '云端实时同步');
+        showToast('刷新失败，先显示上次同步的内容', 'warn');
+      } else {
+        state.token = '';
+        showLockScreen(authFailed ? '通行密码不正确或权限不足，请核对后再试。' : '连接云端失败，请检查网络后再试。');
+      }
     } finally {
       btn.disabled = false;
       btn.textContent = '解锁进入看板';
@@ -2518,6 +2624,7 @@
     if (!confirm('确认锁定并退出当前设备吗？下次进入需重新输入通行密码。')) return;
     state.token = '';
     try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+    try { localStorage.removeItem(CACHE_KEY); } catch (_) {}
     document.getElementById('tokenInput').value = '';
     closeCardDrawer();
     showLockScreen();
@@ -2620,6 +2727,7 @@
         setSyncState(true, '正在保存卡片...');
         const res = await putFileDirect(card.repoPath, newMd, `网页编辑 ${card.displayName}（${sec.title} ${TODAY_STR}）`);
         if (res.ok) {
+          saveBoardCache();
           setSyncState(false, '云端实时同步');
           showToast(`已保存并同步「${card.displayName}」到云端笔记`);
         } else {
@@ -2750,6 +2858,21 @@
         state.editingTodo = null;
         render();
         await saveTodosToCloud('已并入总清单并同步');
+      }
+      return;
+    }
+    const completeBtn = e.target.closest('[data-todo-complete]');
+    if (completeBtn) {
+      const idx = Number(completeBtn.dataset.todoComplete);
+      const pending = state.parsed.todosPending || [];
+      const [completed] = pending.splice(idx, 1);
+      if (completed) {
+        completed.done = true;
+        completed.updated = TODAY_STR;
+        state.parsed.todosDone.unshift(completed);
+        state.editingTodo = null;
+        render();
+        await saveTodosToCloud('已标记为已办妥并记入已完成');
       }
       return;
     }
